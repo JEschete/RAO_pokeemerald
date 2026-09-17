@@ -144,6 +144,7 @@ def test_party_details_remain_expanded_across_live_value_updates(qtbot) -> None:
     )
     party_widget = view.section_widget(party.identity)
     assert party_widget is not None
+    party_widget.header_button.click()
     action_widget = party_widget.action_widget(party.actions[0].identity)
     assert action_widget is not None
     action_widget.toggle_button.click()
@@ -159,6 +160,7 @@ def test_party_details_remain_expanded_across_live_value_updates(qtbot) -> None:
 
     assert update == PanelDocumentUpdate.VALUES
     assert view.section_widget(updated_party.identity) is party_widget
+    assert updated_party.open
     assert updated_party.actions[0].expanded
     assert "HP 6/10" in updated_party.rows[0].text
 
