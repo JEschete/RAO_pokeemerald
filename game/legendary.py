@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from retroarch_overlay.models import PanelAction, PanelRow, PanelSection
 
+from .text import display_species
 
 @dataclass(frozen=True, slots=True)
 class LegendaryTarget:
@@ -48,7 +49,7 @@ class LegendaryDashboard:
                 state = f"Locked · {target.locked_reason}"
             rows.append(
                 PanelRow(
-                    f"{self._name(target.species)} · {target.location} · {state}",
+                    f"{display_species(target.species)} · {target.location} · {state}",
                     caught,
                 )
             )
@@ -75,7 +76,7 @@ class LegendaryDashboard:
                 state = "Defeated uncaught"
             else:
                 state = "Roamer inactive"
-            rows.append(PanelRow(f"{self._name(lati_name)} · Hoenn routes · {state}", caught))
+            rows.append(PanelRow(f"{display_species(lati_name)} · Hoenn routes · {state}", caught))
         else:
             state = "Choose after Hall of Fame" if self._flag(flags, "FLAG_SYS_GAME_CLEAR") else "Locked · Enter the Hall of Fame"
             rows.append(PanelRow(f"Latios / Latias · {state}"))
@@ -107,7 +108,3 @@ class LegendaryDashboard:
             return False
         bit = number - 1
         return bit // 8 < len(caught_flags) and bool(caught_flags[bit // 8] & (1 << (bit % 8)))
-
-    @staticmethod
-    def _name(species: str) -> str:
-        return " ".join(word.capitalize() for word in species.removeprefix("SPECIES_").split("_"))

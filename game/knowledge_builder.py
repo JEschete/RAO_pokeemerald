@@ -2,6 +2,8 @@ import json
 import ast
 import re
 from pathlib import Path
+
+from .text import display_constant
 from typing import Any
 
 from .feebas import load_route119_fishing_spots
@@ -610,10 +612,6 @@ def invert_constants(values: dict[str, int], prefix: str) -> dict[str, str]:
         for name, value in values.items()
         if name.startswith(prefix)
     }
-
-
-def display_constant(value: str, prefix: str) -> str:
-    return " ".join(word.capitalize() for word in value.removeprefix(prefix).split("_"))
 
 
 def location_key(map_name: str) -> str:

@@ -14,6 +14,7 @@ from .game.mapdata import (
     map_cache_key,
 )
 from .game.worldmap import (
+    KIND_CATCHABLE,
     KIND_REGION,
     REGION_COLS,
     REGION_ROWS,
@@ -102,7 +103,7 @@ class PokeEmeraldPlugin:
         if world is not None:
             layers = (world,) + layers
         return catalog, MapDocument(
-            "Pokemon Emerald", layers, MAP_KINDS + (KIND_REGION,)
+            "Pokemon Emerald", layers, MAP_KINDS + (KIND_REGION, KIND_CATCHABLE)
         )
 
     @staticmethod

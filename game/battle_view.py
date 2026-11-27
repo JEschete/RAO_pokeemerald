@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from retroarch_overlay.core.contracts import MemoryReader
 from retroarch_overlay.models import (
     GameDisplaySpec,
@@ -14,7 +16,9 @@ from .battle import (
     ball_multiplier,
     catch_probability,
 )
+from .helditems import HeldItemScout
 from .hunt import HuntTracker
+from .memory import EWRAM_END, EWRAM_START, PARTY_SIZE, POKEMON_SIZE
 from .presenter import (
     EmeraldPresenter,
     display_constant,
@@ -25,9 +29,9 @@ from .state import (
     BattlePokemonState,
     PokemonState,
     StoredPokemonState,
+    decode_box_pokemon,
     decode_battle_pokemon,
     decode_party,
-    decode_pokemon_storage,
 )
 from .tracker import BattleParticipationTracker
 from .wildiv import WildScout
@@ -44,6 +48,7 @@ BATTLE_TYPE_TRAINER = 1 << 3
 BATTLE_TYPE_SAFARI = 1 << 7
 BATTLE_TYPE_BATTLE_TOWER = 1 << 8
 BATTLE_TYPE_EREADER_TRAINER = 1 << 11
+BATTLE_TYPE_LEGENDARY = 1 << 13
 BATTLE_TYPE_DOME = 1 << 16
 BATTLE_TYPE_PALACE = 1 << 17
 BATTLE_TYPE_ARENA = 1 << 18
@@ -70,14 +75,20 @@ NO_REWARD_BATTLE_TYPES = (
     | BATTLE_TYPE_SAFARI
     | BATTLE_TYPE_EREADER_TRAINER
 )
+# SetWildMonHeldItem only rolls an item outside these battle types.
+NO_WILD_ITEM_ROLL_TYPES = (
+    BATTLE_TYPE_LEGENDARY
+    | BATTLE_TYPE_TRAINER
+    | BATTLE_TYPE_PYRAMID
+    | BATTLE_TYPE_PIKE
+)
+NO_STEAL_BATTLE_TYPES = BATTLE_TYPE_TRAINER_HILL | BATTLE_TYPE_SAFARI
 BATTLE_MON_SIZE = 0x58
 BALL_POCKET_OFFSET = 0x650
 BALL_POCKET_SIZE = 64
 SECURITY_KEY_OFFSET = 0xAC
 ENEMY_PARTY_COUNT_ADDRESS = 0x020244EA
 ENEMY_PARTY_ADDRESS = 0x02024744
-POKEMON_SIZE = 0x64
-PARTY_SIZE = 6
 POKEMON_STORAGE_POINTER_ADDRESS = 0x03005D94
 # PokemonStorage.boxes follows a u8 currentBox but BoxPokemon is u32-aligned,
 # so the boxes start at 0x4 (boxNames lands at 0x8344 = 4 + 14 * 30 * 0x50).
@@ -87,9 +98,6 @@ POKEMON_STORAGE_SLOTS_PER_BOX = 30
 POKEMON_STORAGE_SIZE = (
     POKEMON_STORAGE_BOX_COUNT * POKEMON_STORAGE_SLOTS_PER_BOX * 0x50
 )
-EWRAM_START = 0x02000000
-EWRAM_END = 0x02040000
-
 TYPE_NAMES = (
     "Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug",
     "Ghost", "Steel", "Mystery", "Fire", "Water", "Grass", "Electric",
@@ -108,6 +116,8 @@ class BattleSnapshotBuilder:
         display_spec: GameDisplaySpec,
         hunt: HuntTracker | None = None,
         wild_scout: WildScout | None = None,
+        held_items: HeldItemScout | None = None,
+        defer_effect: Callable[[Callable[[], None]], None] | None = None,
     ) -> None:
         self._species_by_id = species_by_id
         self._national_dex = national_dex
@@ -117,14 +127,20 @@ class BattleSnapshotBuilder:
         self._display_spec = display_spec
         self._hunt = hunt
         self._wild_scout = wild_scout
+        self._held_items = held_items
+        self._defer_effect = defer_effect or (lambda effect: effect())
         self._storage_encounter: tuple[int, int] | None = None
         self._stored_pokemon: tuple[StoredPokemonState, ...] = ()
         self._storage_error = ""
+        self._storage_pointer: int | None = None
+        self._storage_box_index = 0
 
     def reset_session(self) -> None:
         self._storage_encounter = None
         self._stored_pokemon = ()
         self._storage_error = ""
+        self._storage_pointer = None
+        self._storage_box_index = 0
 
     def snapshot(
         self,
@@ -134,11 +150,14 @@ class BattleSnapshotBuilder:
         caught_flags: bytes,
         map_name: str,
         location: str,
+        map_type: str,
         party: tuple[PokemonState, ...],
     ) -> OverlaySnapshot | None:
         if not memory.read_memory(MAIN_IN_BATTLE_ADDRESS, 1)[0] & MAIN_IN_BATTLE_MASK:
             self._tracker.end()
-            self._finish_hunt(caught_flags, party)
+            self._defer_effect(
+                lambda: self._finish_hunt(caught_flags, party)
+            )
             self.reset_session()
             return None
         battlers_count = int.from_bytes(
@@ -172,8 +191,11 @@ class BattleSnapshotBuilder:
             self._tracker.end()
             participants = frozenset()
         if not trainer_battle and self._hunt is not None:
-            self._hunt.battle_started(
-                opponents[0], self._is_caught(opponents[0].species, caught_flags)
+            self._defer_effect(
+                lambda: self._hunt.battle_started(
+                    opponents[0],
+                    self._is_caught(opponents[0].species, caught_flags),
+                )
             )
         sections = [
             PanelSection(
@@ -211,6 +233,18 @@ class BattleSnapshotBuilder:
             self._presenter.battle_advice_section(
                 opponents, enemy_party, party, active_players
             ),
+            (
+                self._held_items.section(
+                    opponents,
+                    enemy_party,
+                    party,
+                    active_players,
+                    wild_roll=not battle_flags & NO_WILD_ITEM_ROLL_TYPES,
+                    steal_allowed=not battle_flags & NO_STEAL_BATTLE_TYPES,
+                )
+                if self._held_items is not None
+                else None
+            ),
             self._presenter.opponent_team_section(enemy_party),
             (
                 self._presenter.battle_reward_section(
@@ -239,6 +273,10 @@ class BattleSnapshotBuilder:
                     party,
                     boxed,
                     box_error=box_error,
+                    box_scan_progress=(
+                        self._storage_box_index,
+                        POKEMON_STORAGE_BOX_COUNT,
+                    ),
                 )
                 if iv_section is not None:
                     sections.append(iv_section)
@@ -251,6 +289,7 @@ class BattleSnapshotBuilder:
                     save_block_1,
                     save_block_2,
                     caught_flags,
+                    map_type,
                     map_name,
                     turns,
                     opponents,
@@ -270,11 +309,14 @@ class BattleSnapshotBuilder:
         opponent: BattlePokemonState,
     ) -> tuple[tuple[StoredPokemonState, ...], str]:
         encounter = (opponent.species_id, opponent.personality)
-        if encounter == self._storage_encounter:
+        if encounter != self._storage_encounter:
+            self._storage_encounter = encounter
+            self._stored_pokemon = ()
+            self._storage_error = ""
+            self._storage_pointer = None
+            self._storage_box_index = 0
+        if self._storage_error:
             return self._stored_pokemon, self._storage_error
-        self._storage_encounter = encounter
-        self._stored_pokemon = ()
-        self._storage_error = ""
         try:
             pointer_data = memory.read_memory(
                 POKEMON_STORAGE_POINTER_ADDRESS,
@@ -289,22 +331,28 @@ class BattleSnapshotBuilder:
                 and start + POKEMON_STORAGE_SIZE <= EWRAM_END
             ):
                 raise ValueError("storage pointer is unavailable")
+            if self._storage_pointer != pointer:
+                self._stored_pokemon = ()
+                self._storage_box_index = 0
+                self._storage_pointer = pointer
+            if self._storage_box_index >= POKEMON_STORAGE_BOX_COUNT:
+                return self._stored_pokemon, ""
             box_size = POKEMON_STORAGE_SLOTS_PER_BOX * 0x50
-            chunks = []
-            for box in range(POKEMON_STORAGE_BOX_COUNT):
-                chunk = memory.read_memory(start + box * box_size, box_size)
-                if len(chunk) != box_size:
-                    raise ValueError(
-                        f"box {box + 1} read was incomplete"
-                    )
-                chunks.append(chunk)
-            self._stored_pokemon = decode_pokemon_storage(
-                b"".join(chunks),
-                self._species_by_id,
-                box_count=POKEMON_STORAGE_BOX_COUNT,
-                slots_per_box=POKEMON_STORAGE_SLOTS_PER_BOX,
-            )
-        except (AssertionError, OSError, RuntimeError, ValueError) as error:
+            box = self._storage_box_index
+            chunk = memory.read_memory(start + box * box_size, box_size)
+            if len(chunk) != box_size:
+                raise ValueError(f"box {box + 1} read was incomplete")
+            found = []
+            for slot in range(POKEMON_STORAGE_SLOTS_PER_BOX):
+                pokemon = decode_box_pokemon(
+                    chunk[slot * 0x50 : (slot + 1) * 0x50],
+                    self._species_by_id,
+                )
+                if pokemon is not None:
+                    found.append(StoredPokemonState(box + 1, slot + 1, pokemon))
+            self._stored_pokemon += tuple(found)
+            self._storage_box_index += 1
+        except (OSError, RuntimeError, ValueError) as error:
             self._storage_error = str(error)
         return self._stored_pokemon, self._storage_error
 
@@ -346,6 +394,7 @@ class BattleSnapshotBuilder:
         save_block_1: int,
         save_block_2: int,
         caught_flags: bytes,
+        map_type: str,
         map_name: str,
         turns: int,
         opponents: tuple[BattlePokemonState, ...],
@@ -366,7 +415,11 @@ class BattleSnapshotBuilder:
                     level=opponent.level,
                     types=opponent.types,
                     caught=self._is_caught(opponent.species, caught_flags),
-                    underwater=map_name.startswith("Underwater_"),
+                    underwater=(
+                        map_type == "MAP_TYPE_UNDERWATER"
+                        if map_type
+                        else map_name.startswith("Underwater_")
+                    ),
                     turns=turns,
                 )
                 probability = catch_probability(

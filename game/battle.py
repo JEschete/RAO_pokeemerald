@@ -1,6 +1,8 @@
 from dataclasses import dataclass
-from math import sqrt
+from math import isqrt
+from collections.abc import Mapping
 
+from .items import ITEM_EXP_SHARE, ITEM_IDS_BY_NAME, ITEM_LUCKY_EGG, ITEM_MACHO_BRACE
 from .state import PokemonState
 
 
@@ -32,11 +34,6 @@ STATUS_BURN = 1 << 4
 STATUS_FREEZE = 1 << 5
 STATUS_PARALYSIS = 1 << 6
 STATUS_TOXIC_POISON = 1 << 7
-ITEM_MACHO_BRACE = 181
-ITEM_EXP_SHARE = 182
-ITEM_LUCKY_EGG = 197
-
-
 def ball_multiplier(
     item_id: int,
     *,
@@ -91,8 +88,8 @@ def catch_probability(
     if odds <= 0:
         return 0.0
 
-    shake_threshold = 1048560 / sqrt(sqrt(16711680 / odds))
-    return min(1.0, (shake_threshold / 65536) ** 4)
+    shake_threshold = 1048560 // isqrt(isqrt(16711680 // odds))
+    return (min(shake_threshold, 65536) / 65536) ** 4
 
 
 def experience_awards(
@@ -103,7 +100,11 @@ def experience_awards(
     *,
     trainer_battle: bool,
     in_game_partner: bool = False,
+    item_ids: Mapping[str, int] | None = None,
 ) -> dict[int, int]:
+    item_ids = item_ids or ITEM_IDS_BY_NAME
+    exp_share_id = item_ids.get("Exp. Share", ITEM_EXP_SHARE)
+    lucky_egg_id = item_ids.get("Lucky Egg", ITEM_LUCKY_EGG)
     eligible_participants = tuple(
         member
         for member in party
@@ -112,7 +113,7 @@ def experience_awards(
     share_holders = tuple(
         member
         for member in party
-        if member.held_item_id == ITEM_EXP_SHARE and member.hp > 0 and not member.is_egg
+        if member.held_item_id == exp_share_id and member.hp > 0 and not member.is_egg
     )
     if not eligible_participants and not share_holders:
         return {}
@@ -130,7 +131,7 @@ def experience_awards(
             value += held_share
         if not value:
             continue
-        if member.held_item_id == ITEM_LUCKY_EGG:
+        if member.held_item_id == lucky_egg_id:
             value = value * 150 // 100
         if trainer_battle:
             value = value * 150 // 100
@@ -144,20 +145,25 @@ def ev_awards(
     ev_yield: tuple[int, int, int, int, int, int],
     party: tuple[PokemonState, ...],
     participants: frozenset[int],
+    *,
+    item_ids: Mapping[str, int] | None = None,
 ) -> dict[int, tuple[int, int, int, int, int, int]]:
+    item_ids = item_ids or ITEM_IDS_BY_NAME
+    exp_share_id = item_ids.get("Exp. Share", ITEM_EXP_SHARE)
+    macho_brace_id = item_ids.get("Macho Brace", ITEM_MACHO_BRACE)
     recipients = {
         member.slot
         for member in party
         if member.hp > 0
         and not member.is_egg
-        and (member.slot in participants or member.held_item_id == ITEM_EXP_SHARE)
+        and (member.slot in participants or member.held_item_id == exp_share_id)
     }
     awards = {}
     for member in party:
         if member.slot not in recipients:
             continue
         multiplier = 2 if member.pokerus else 1
-        if member.held_item_id == ITEM_MACHO_BRACE:
+        if member.held_item_id == macho_brace_id:
             multiplier *= 2
         total = sum(member.evs)
         gains = []

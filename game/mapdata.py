@@ -5,8 +5,9 @@ from dataclasses import replace
 from dataclasses import dataclass
 from pathlib import Path
 
+from .memory import TRAINER_FLAG_START
 
-TRAINER_FLAGS_START = 0x500
+TRAINER_FLAGS_START = TRAINER_FLAG_START
 MAP_SCHEMA_VERSION = 4
 
 
@@ -197,11 +198,44 @@ def _script_title(script: str) -> str:
 
 ITEM_BALL_GRAPHICS = "OBJ_EVENT_GFX_ITEM_BALL"
 BERRY_TREE_GRAPHICS = "OBJ_EVENT_GFX_BERRY_TREE"
+INVISIBLE_MOVEMENT = "MOVEMENT_TYPE_INVISIBLE"
+# Invisible objects are mostly cutscene NPCs; only these are Pokemon.
+INVISIBLE_POKEMON_GRAPHICS = {"OBJ_EVENT_GFX_KECLEON": "Kecleon"}
+HIDDEN_POKEMON_DETAILS = {
+    "Route120_EventScript_BridgeKecleon": (
+        "Invisible · blocks the bridge · Steven reveals it with the Devon "
+        "Scope · wild Lv 30 battle, then he gives you the scope"
+    ),
+    "FortreeCity_EventScript_Kecleon": (
+        "Invisible · blocks the path · flees when revealed with the Devon "
+        "Scope (can't be caught)"
+    ),
+}
+HIDDEN_POKEMON_DETAIL = (
+    "Invisible · face it and press A with the Devon Scope · wild Lv 30 battle"
+)
+DISGUISED_POKEMON = {
+    "AquaHideout_B1F_EventScript_Electrode1": ("Electrode", 30),
+    "AquaHideout_B1F_EventScript_Electrode2": ("Electrode", 30),
+    "NewMauville_Inside_EventScript_Voltorb1": ("Voltorb", 25),
+    "NewMauville_Inside_EventScript_Voltorb2": ("Voltorb", 25),
+    "NewMauville_Inside_EventScript_Voltorb3": ("Voltorb", 25),
+}
+# Tree-disguised Sudowoodo: its hide flag is cleared on every map load until
+# FLAG_DEFEATED_SUDOWOODO is set, so completion tracks the defeated flag.
+TREE_POKEMON = {
+    "BattleFrontier_OutsideEast_EventScript_Sudowoodo": (
+        "Sudowoodo",
+        "Disguised as a tree · water it with the Wailmer Pail · wild Lv 40 battle",
+        "FLAG_DEFEATED_SUDOWOODO",
+    ),
+}
 
 KIND_TRAINER = "trainers"
 KIND_REMATCH = "rematches"
 KIND_ITEM = "items"
 KIND_HIDDEN = "hidden_items"
+KIND_HIDDEN_POKEMON = "hidden_pokemon"
 KIND_BERRY = "berries"
 KIND_FEEBAS = "feebas"
 KIND_BUILDING = "buildings"
@@ -211,6 +245,7 @@ MAP_KINDS = (
     KIND_REMATCH,
     KIND_ITEM,
     KIND_HIDDEN,
+    KIND_HIDDEN_POKEMON,
     KIND_BERRY,
     KIND_BUILDING,
     KIND_FEEBAS,
@@ -634,8 +669,20 @@ class EmeraldMapCatalog:
             )
             return MapMarker(x, y, kind, glyph, name, detail, flag)
         if graphics == ITEM_BALL_GRAPHICS:
-            item = items.get(script, "")
             flag = self._flags.get(str(event.get("flag", "")))
+            disguised = DISGUISED_POKEMON.get(script)
+            if disguised is not None:
+                species, level = disguised
+                return MapMarker(
+                    x,
+                    y,
+                    KIND_HIDDEN_POKEMON,
+                    "search",
+                    f"Hidden {species}",
+                    f"Disguised as an item ball · wild Lv {level} battle",
+                    flag,
+                )
+            item = items.get(script, "")
             if item:
                 title = display_name(item, "ITEM_")
                 detail = "Visible item ball"
@@ -660,6 +707,31 @@ class EmeraldMapCatalog:
                 "Berry tree",
                 display_name(tree, "BERRY_TREE_") if tree else "",
                 None,
+            )
+        tree = TREE_POKEMON.get(script)
+        if tree is not None:
+            species, detail, flag_name = tree
+            return MapMarker(
+                x,
+                y,
+                KIND_HIDDEN_POKEMON,
+                "search",
+                f"Hidden {species}",
+                detail,
+                self._flags.get(flag_name),
+            )
+        species = INVISIBLE_POKEMON_GRAPHICS.get(graphics)
+        if species and event.get("movement_type") == INVISIBLE_MOVEMENT:
+            # Catching, beating or scaring one off removes the object, which
+            # sets its hide flag.
+            return MapMarker(
+                x,
+                y,
+                KIND_HIDDEN_POKEMON,
+                "search",
+                f"Hidden {species}",
+                HIDDEN_POKEMON_DETAILS.get(script, HIDDEN_POKEMON_DETAIL),
+                self._flags.get(str(event.get("flag", ""))),
             )
         return None
 

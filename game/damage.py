@@ -38,11 +38,17 @@ def type_multipliers(
         (attack, defense): multiplier
         for attack, defense, multiplier in type_chart
     }
-    return tuple(
-        chart.get((move_type, defender), 10)
-        for defender in dict.fromkeys(defender_types)
+    unique_defenders = {
+        defender
+        for defender in defender_types
         if defender != TYPE_MYSTERY
-    )
+    }
+    ordered = [
+        chart[(attack, defense)]
+        for attack, defense, _ in type_chart
+        if attack == move_type and defense in unique_defenders
+    ]
+    return tuple(ordered)
 
 
 def damage_range(
@@ -62,6 +68,7 @@ def damage_range(
     damage = (2 * level // 5 + 2) * power * attack_stat // max(1, defense_stat) // 50
     if burned and move_type in PHYSICAL_TYPES:
         damage //= 2
+    damage = max(1, damage)
     damage += 2
     if move_type in attacker_types:
         damage = damage * 15 // 10

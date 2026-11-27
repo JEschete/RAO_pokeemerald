@@ -16,10 +16,8 @@ from .damage import (
     type_multipliers,
 )
 from .state import BattlePokemonState, PokemonState, STAT_NAMES
-
-
-def display_constant(value: str, prefix: str) -> str:
-    return " ".join(word.capitalize() for word in value.removeprefix(prefix).split("_"))
+from .text import display_constant
+from .items import ITEM_IDS_BY_NAME
 
 
 # The classic Gen III type palette, readable on light and dark backgrounds.
@@ -84,13 +82,15 @@ class EmeraldPresenter:
         ability_names: dict[int, str],
         type_chart: tuple[tuple[int, int, int], ...],
         icon_for: Callable[[str], str] | None = None,
+        item_ids: dict[str, int] | None = None,
     ) -> None:
         self._species_info = species_info
         self._item_names = item_names
         self._move_info = move_info
         self._ability_names = ability_names
         self._type_chart_rows = type_chart
-        self._icon_for = icon_for
+        self._icon_for = icon_for or (lambda _species: "")
+        self._item_ids = item_ids or ITEM_IDS_BY_NAME
         self._type_chart = {
             (attack, defense): multiplier / 10
             for attack, defense, multiplier in type_chart
@@ -236,8 +236,11 @@ class EmeraldPresenter:
                 participants,
                 trainer_battle=trainer_battle,
                 in_game_partner=in_game_partner,
+                item_ids=self._item_ids,
             )
-            ev = ev_awards(ev_yield, party, participants)
+            ev = ev_awards(
+                ev_yield, party, participants, item_ids=self._item_ids
+            )
             for member in party:
                 if member.slot not in exp and member.slot not in ev:
                     continue

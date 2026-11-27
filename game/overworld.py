@@ -1,6 +1,6 @@
 import math
-import re
 from collections import OrderedDict
+from collections.abc import Callable
 from typing import Any
 
 from retroarch_overlay.core.contracts import MemoryReader
@@ -14,13 +14,25 @@ from .achievements import (
     TRICK_HOUSE_MISSABLES,
 )
 from .feebas import feebas_spot_ids, tile_in_front
+from .experience import experience_for_level
+from .items import ITEM_IDS_BY_NAME
+from .memory import BADGE_FLAG_START, TRAINER_FLAG_START
 from .poc import FINAL_TARGET, POC_GATES, PocPlanner
+from .roamer import (
+    ROAMER_HISTORY_ADDRESS,
+    ROAMER_LOCATION_ADDRESS,
+    ROAMER_OFFSET,
+    ROAMER_SIZE,
+)
 from .state import PokemonState
+from .text import display_constant_with_numbers as _display_constant
+from .text import normalize_map_name as _normalize_map_name
 from .tracker import TrainingAreaTracker
 
 
-BADGE_FLAG_START = 0x867
-DEWFORD_TREND_SEED_OFFSET = 0x2E66
+# dewfordTrends[0].rand. The trends follow the 0x40-byte oldMan union at
+# 0x2E28, so they start at 0x2E68 (the decomp's /*0x2e64*/ comment is stale).
+DEWFORD_TREND_SEED_OFFSET = 0x2E6A
 # gObjectEvents[0].currentCoords. 0x0203F360 reads as a constant zero;
 # the player object lives at gObjectEvents = 0x02037350.
 PLAYER_POSITION_ADDRESS = 0x02037360
@@ -33,9 +45,6 @@ PLAYER_AVATAR_FLAG_SURFING = 1 << 3
 PLAYER_AVATAR_FLAG_UNDERWATER = 1 << 4
 # OBJ_EVENT_GFX_BRENDAN_FISHING / OBJ_EVENT_GFX_MAY_FISHING while a rod is out.
 FISHING_GRAPHICS_IDS = frozenset((137, 138))
-ROAMER_OFFSET = 0x31DC
-ROAMER_SIZE = 0x1C
-ROAMER_LOCATION_ADDRESS = 0x0203BC86
 ITEM_POCKET_OFFSET = 0x560
 ITEM_POCKET_SIZE = 80
 BERRY_POCKET_OFFSET = 0x790
@@ -44,18 +53,17 @@ DECORATION_INVENTORY_OFFSET = 0x2734
 DECORATION_INVENTORY_SIZE = 150
 SECRET_BASE_DECORATIONS_OFFSET = 0x1AAE
 SECRET_BASE_DECORATIONS_SIZE = 16
-HM_FLAGS = (0x89, 0x6E, 0x7A, 0x6A, 0x6D, 0x6B, 0x7B, 0x138)
+HM_FLAGS = (
+    "FLAG_RECEIVED_HM_CUT",
+    "FLAG_RECEIVED_HM_FLY",
+    "FLAG_RECEIVED_HM_SURF",
+    "FLAG_RECEIVED_HM_STRENGTH",
+    "FLAG_RECEIVED_HM_FLASH",
+    "FLAG_RECEIVED_HM_ROCK_SMASH",
+    "FLAG_RECEIVED_HM_DIVE",
+    "FLAG_RECEIVED_HM_WATERFALL",
+)
 FLUTE_ITEM_IDS = frozenset(range(39, 44))
-
-
-def _normalize_map_name(name: str) -> str:
-    return re.sub(r"[^A-Z0-9]", "", name.removeprefix("MAP_").upper())
-
-
-def _display_constant(value: str, prefix: str) -> str:
-    words = value.removeprefix(prefix).split("_")
-    label = " ".join(word.capitalize() for word in words)
-    return re.sub(r"(?<=\D)(?=\d)", " ", label)
 
 
 class OverworldPresenter:
@@ -78,6 +86,8 @@ class OverworldPresenter:
         growth_rates: dict[str, str],
         training_tracker: TrainingAreaTracker,
         poc_planner: PocPlanner,
+        defer_effect: Callable[[Callable[[], None]], None] | None = None,
+        item_ids: dict[str, int] | None = None,
     ) -> None:
         self._account_progress = account_progress
         self._field_definitions = field_definitions
@@ -92,6 +102,11 @@ class OverworldPresenter:
         self._growth_rates = growth_rates
         self._training_tracker = training_tracker
         self._poc_planner = poc_planner
+        self._defer_effect = defer_effect or (lambda effect: effect())
+        self._item_ids = item_ids or ITEM_IDS_BY_NAME
+        self._poc_plan_cache: OrderedDict[
+            tuple[bytes, bytes, str], tuple[PanelRow, ...]
+        ] = OrderedDict()
         self._fishing_tile: tuple[str, bytes, int] | None = None
         self._nearby_achievements = {
             map_name: tuple(
@@ -118,7 +133,7 @@ class OverworldPresenter:
                     for name, trainer_ids in trainer_groups.items()
                     if leader.upper().replace(" & ", "_AND_") not in name
                     and not any(
-                        self.flag_is_set(event_flags, 0x500 + trainer_id)
+                        self.flag_is_set(event_flags, TRAINER_FLAG_START + trainer_id)
                         for trainer_id in trainer_ids
                     )
                 ]
@@ -143,7 +158,7 @@ class OverworldPresenter:
                 trainer_groups, item_flags, _ = tracker
                 trainers_left = sum(
                     not any(
-                        self.flag_is_set(event_flags, 0x500 + trainer_id)
+                        self.flag_is_set(event_flags, TRAINER_FLAG_START + trainer_id)
                         for trainer_id in trainer_ids
                     )
                     for trainer_ids in trainer_groups.values()
@@ -190,7 +205,7 @@ class OverworldPresenter:
                     achievement.trainer_prefix or "", ()
                 )
                 complete = any(
-                    self.flag_is_set(event_flags, 0x500 + trainer_id)
+                    self.flag_is_set(event_flags, TRAINER_FLAG_START + trainer_id)
                     for trainer_id in trainer_ids
                 )
             if not complete:
@@ -233,36 +248,6 @@ class OverworldPresenter:
             key="retroachievements",
         )
 
-    def roamer_section(
-        self,
-        memory: MemoryReader,
-        save_block_1: int,
-        map_group: int,
-        map_number: int,
-    ) -> PanelSection | None:
-        roamer = memory.read_memory(save_block_1 + ROAMER_OFFSET, ROAMER_SIZE)
-        if not roamer[0x13]:
-            return None
-        if memory.read_memory(ROAMER_LOCATION_ADDRESS, 2) != bytes(
-            (map_group, map_number)
-        ):
-            return None
-        species_id = int.from_bytes(roamer[0x08:0x0A], "little")
-        species = self._species_by_id.get(species_id, f"Species {species_id}")
-        return PanelSection(
-            "RA · Flying Through the Eons",
-            (
-                PanelRow(
-                    f"{_display_constant(species, 'SPECIES_')} IS ON THIS ROUTE · "
-                    f"Lv {roamer[0x0C]} · "
-                    f"HP {int.from_bytes(roamer[0x0A:0x0C], 'little')}"
-                ),
-            ),
-            priority=1,
-            role="urgent",
-            key="roamer",
-        )
-
     def collection_section(
         self, memory: MemoryReader, save_block_1: int, event_flags: bytes
     ) -> PanelSection:
@@ -290,7 +275,11 @@ class OverworldPresenter:
             save_block_1 + SECRET_BASE_DECORATIONS_OFFSET,
             SECRET_BASE_DECORATIONS_SIZE,
         )
-        hm_count = sum(self.flag_is_set(event_flags, flag) for flag in HM_FLAGS)
+        hm_count = sum(
+            self.flag_is_set(event_flags, self._flag_ids[flag])
+            for flag in HM_FLAGS
+            if flag in self._flag_ids
+        )
         flute_count = len(item_ids & FLUTE_ITEM_IDS)
         placed_count = sum(bool(value) for value in placed)
         details = (
@@ -419,10 +408,11 @@ class OverworldPresenter:
                     "Professor Oak Challenge",
                     self._poc_detail_rows(
                         caught_flags,
-                        event_flags,
                         encounter,
                         location,
                         party,
+                        caught_count,
+                        next_gate,
                         training_method,
                     ),
                     compact=True,
@@ -431,11 +421,8 @@ class OverworldPresenter:
                 PanelAction(
                     "OPEN ACQUISITION PLAN",
                     "Professor Oak Acquisition Plan",
-                    self._poc_planner.rows(
-                        caught_flags,
-                        event_flags,
-                        encounter["map"] if encounter is not None else "",
-                        self.flag_is_set,
+                    self._acquisition_plan_rows(
+                        caught_flags, event_flags, encounter
                     ),
                     key="acquisition-plan",
                 ),
@@ -449,26 +436,14 @@ class OverworldPresenter:
     def _poc_detail_rows(
         self,
         caught_flags: bytes,
-        event_flags: bytes,
         encounter: dict[str, Any] | None,
         location: str,
         party: tuple[PokemonState, ...],
+        caught_count: int,
+        next_gate: tuple[str, int] | None,
         training_method: str | None = None,
     ) -> tuple[PanelRow, ...]:
         rows = [PanelRow(f"CURRENT AREA · {location}".upper())]
-        caught_count = self._poc_planner.caught_count(
-            caught_flags, event_flags
-        )
-        next_gate = next(
-            (
-                (gate.leader, gate.target)
-                for gate in POC_GATES
-                if not self.flag_is_set(
-                    event_flags, BADGE_FLAG_START + gate.badge
-                )
-            ),
-            None,
-        )
         rows.append(PanelRow(f"NEXT DEX GATE · {caught_count} CAUGHT"))
         if next_gate is None:
             rows.append(PanelRow(f"Final goal · {caught_count}/{FINAL_TARGET}"))
@@ -493,6 +468,26 @@ class OverworldPresenter:
             )
         return tuple(rows)
 
+    def _acquisition_plan_rows(
+        self,
+        caught_flags: bytes,
+        event_flags: bytes,
+        encounter: dict[str, Any] | None,
+    ) -> tuple[PanelRow, ...]:
+        current_map = encounter["map"] if encounter is not None else ""
+        key = (caught_flags, event_flags, current_map)
+        cached = self._poc_plan_cache.pop(key, None)
+        if cached is not None:
+            self._poc_plan_cache[key] = cached
+            return cached
+        rows = self._poc_planner.rows(
+            caught_flags, event_flags, current_map, self.flag_is_set
+        )
+        self._poc_plan_cache[key] = rows
+        while len(self._poc_plan_cache) > 4:
+            self._poc_plan_cache.popitem(last=False)
+        return rows
+
     def completion_sections(
         self,
         memory: MemoryReader,
@@ -511,7 +506,7 @@ class OverworldPresenter:
                 _display_constant(name, "TRAINER_")
                 for name, ids in trainer_groups.items()
                 if not any(
-                    self.flag_is_set(flags, 0x500 + trainer_id)
+                    self.flag_is_set(flags, TRAINER_FLAG_START + trainer_id)
                     for trainer_id in ids
                 )
             ]
@@ -673,6 +668,8 @@ class OverworldPresenter:
         current_rows = []
         current_exp: dict[str, float] = {}
         cache_changed = False
+        best_areas = dict(self._training_tracker.areas)
+        pending_observations: list[tuple[str, float, str]] = []
         for field_name, title, cache_best in (
             ("land_mons", "Land", True),
             ("water_mons", "Water", True),
@@ -687,9 +684,12 @@ class OverworldPresenter:
             if not average_exp:
                 continue
             current_exp[field_name] = average_exp
-            if cache_best and self._training_tracker.observe(
-                field_name, average_exp, location
+            previous = best_areas.get(field_name)
+            if cache_best and (
+                previous is None or average_exp > previous[0]
             ):
+                best_areas[field_name] = (average_exp, location)
+                pending_observations.append((field_name, average_exp, location))
                 cache_changed = True
             encounter_rate = encounter[field_name].get("encounter_rate")
             if encounter_rate:
@@ -704,12 +704,16 @@ class OverworldPresenter:
                     PanelRow(f"{title} · {average_exp:.1f} base solo XP")
                 )
         if cache_changed:
-            self._training_tracker.save()
+            def save_training_observations() -> None:
+                for field_name, average_exp, area in pending_observations:
+                    self._training_tracker.observe(field_name, average_exp, area)
+                self._training_tracker.save()
+
+            self._defer_effect(save_training_observations)
         rows = []
         if current_rows:
             rows.append(PanelRow("CURRENT AREA EXP"))
             rows.extend(current_rows)
-        best_areas = self._training_tracker.areas
         if best_areas:
             rows.append(PanelRow("BEST LEVELING AREAS SEEN"))
             for field_name, title in (
@@ -763,10 +767,14 @@ class OverworldPresenter:
                 )
                 expected_gain = gain_exp
                 modifiers = ["solo"]
-                if member.held_item_id == 182:
+                if member.held_item_id == self._item_ids.get(
+                    "Exp. Share", ITEM_IDS_BY_NAME["Exp. Share"]
+                ):
                     expected_gain /= 2
                     modifiers = ["passive Exp. Share"]
-                if member.held_item_id == 197:
+                if member.held_item_id == self._item_ids.get(
+                    "Lucky Egg", ITEM_IDS_BY_NAME["Lucky Egg"]
+                ):
                     expected_gain = math.floor(expected_gain * 1.5)
                     modifiers.append("Lucky Egg")
                 if member.is_traded:
@@ -870,30 +878,7 @@ class OverworldPresenter:
         )
 
     def experience_for_level(self, species: str, level: int) -> int:
-        if level <= 1:
-            return level
-        growth_rate = self._growth_rates[species]
-        if growth_rate == "GROWTH_FAST":
-            return 4 * level**3 // 5
-        if growth_rate == "GROWTH_MEDIUM_FAST":
-            return level**3
-        if growth_rate == "GROWTH_MEDIUM_SLOW":
-            return 6 * level**3 // 5 - 15 * level**2 + 100 * level - 140
-        if growth_rate == "GROWTH_SLOW":
-            return 5 * level**3 // 4
-        if growth_rate == "GROWTH_ERRATIC":
-            if level <= 50:
-                return (100 - level) * level**3 // 50
-            if level <= 68:
-                return (150 - level) * level**3 // 100
-            if level <= 98:
-                return ((1911 - 10 * level) // 3) * level**3 // 500
-            return (160 - level) * level**3 // 100
-        if level <= 15:
-            return ((level + 1) // 3 + 24) * level**3 // 50
-        if level <= 36:
-            return (level + 14) * level**3 // 50
-        return (level // 2 + 32) * level**3 // 50
+        return experience_for_level(self._growth_rates[species], level)
 
     @staticmethod
     def flag_is_set(flags: bytes, flag_id: int) -> bool:

@@ -24,6 +24,8 @@ NEARBY_ACHIEVEMENTS = (
 
 FEEBAS_ACHIEVEMENT_ID = 57265
 ROAMER_ACHIEVEMENT_ID = 30885
+TEACHERS_PET_ACHIEVEMENT_ID = 537197
+REWARD_BY_REPUTATION_ACHIEVEMENT_ID = 537198
 
 GYM_MISSABLES = {
     "RustboroCity_Gym": (537116, "Battle Addict - Rustboro", 0, "Roxanne"),
@@ -52,6 +54,8 @@ TRICK_HOUSE_MISSABLES = {
 ACHIEVEMENT_TITLES = {
     FEEBAS_ACHIEVEMENT_ID: "One Tile Away from Beauty",
     ROAMER_ACHIEVEMENT_ID: "Flying Through the Eons",
+    TEACHERS_PET_ACHIEVEMENT_ID: "Teacher's Pet",
+    REWARD_BY_REPUTATION_ACHIEVEMENT_ID: "Reward by Reputation",
     **{achievement.achievement_id: achievement.title for achievement in NEARBY_ACHIEVEMENTS},
     **{achievement_id: title for achievement_id, title, _, _ in GYM_MISSABLES.values()},
     **{achievement_id: title for achievement_id, title in TRICK_HOUSE_MISSABLES.values()},

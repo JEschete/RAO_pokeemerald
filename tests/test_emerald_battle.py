@@ -109,6 +109,22 @@ class CatchProbabilityTests(unittest.TestCase):
         self.assertGreater(full_hp, 0)
         self.assertLess(weakened, 1)
 
+    def test_integer_shake_threshold_matches_game_rounding(self) -> None:
+        cases = (
+            (180, 0.27972602799249063),
+            (450, 0.6242426856909148),
+            (603, 0.9999389662407197),
+        )
+        for catch_rate, expected in cases:
+            with self.subTest(catch_rate=catch_rate):
+                self.assertAlmostEqual(
+                    catch_probability(catch_rate, 100, 100, 0, 10),
+                    expected,
+                )
+
+    def test_catch_rate_above_254_is_certain(self) -> None:
+        self.assertEqual(catch_probability(765, 100, 100, 0, 10), 1.0)
+
 
 class BattleRewardTests(unittest.TestCase):
     def test_experience_tracks_switches_share_lucky_egg_traded_and_trainer(self) -> None:

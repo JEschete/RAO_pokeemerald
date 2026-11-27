@@ -12,6 +12,7 @@ from typing import Any
 from retroarch_overlay.models import PanelChip, PanelRow
 
 from .state import NATURE_NAMES
+from .text import display_species
 
 # Offsets relative to the frontier block read (SaveBlock2 + 0x64C).
 RENTALS_OFFSET = 0x824
@@ -44,12 +45,6 @@ def decode_rentals(frontier_data: bytes) -> tuple[RentalMon, ...]:
             )
         )
     return tuple(rentals)
-
-
-def _display(species: str) -> str:
-    return " ".join(
-        word.capitalize() for word in species.removeprefix("SPECIES_").split("_")
-    )
 
 
 class FactoryAdvisor:
@@ -91,7 +86,7 @@ class FactoryAdvisor:
             item = self._item_names.get(int(entry["item"]), "No item")
             rows.append(
                 PanelRow(
-                    f"{_display(species)} · {nature} · {item} · IVs {rental.ivs}",
+                    f"{display_species(species)} · {nature} · {item} · IVs {rental.ivs}",
                     emphasis="heading",
                 )
             )
@@ -143,7 +138,7 @@ class FactoryAdvisor:
         into = str(candidates[candidate_index]["species"])
         return [
             PanelRow(
-                f"Swap {_display(out)} → {_display(into)}",
+                f"Swap {display_species(out)} → {display_species(into)}",
                 emphasis="success",
                 chips=(PanelChip(f"+{delta} score", "#27824a"),),
                 tooltip=(

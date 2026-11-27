@@ -4,13 +4,11 @@ from retroarch_overlay.core.contracts import MemoryReader
 from retroarch_overlay.models import PanelAction, PanelRow, PanelSection
 
 from .factory import FactoryAdvisor, decode_rentals
+from .memory import VARS_OFFSET, VARS_START
 
 
 FRONTIER_OFFSET = 0x64C
 FRONTIER_SIZE = 0x874
-VARS_OFFSET = 0x139C
-VARS_START = 0x4000
-
 FACILITIES = (
     "Tower",
     "Dome",

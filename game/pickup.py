@@ -8,14 +8,9 @@ easy to miss and silently blocks further pickups until collected.
 from retroarch_overlay.models import PanelRow, PanelSection
 
 from .state import PokemonState
+from .text import display_species
 
 ABILITY_PICKUP = 53
-
-
-def _display(species: str) -> str:
-    return " ".join(
-        word.capitalize() for word in species.removeprefix("SPECIES_").split("_")
-    )
 
 
 class PickupWatcher:
@@ -61,7 +56,7 @@ class PickupWatcher:
                 item = self._item_names.get(
                     member.held_item_id, f"item {member.held_item_id}"
                 )
-                events.append(f"{_display(member.species)} picked up {item}")
+                events.append(f"{display_species(member.species)} picked up {item}")
         if party:
             self._held = holders
         return events
@@ -84,13 +79,13 @@ class PickupWatcher:
                 ready += 1
                 rows.append(
                     PanelRow(
-                        f"{_display(member.species)} · holding {item}",
+                        f"{display_species(member.species)} · holding {item}",
                         emphasis="success",
                     )
                 )
             else:
                 rows.append(
-                    PanelRow(f"{_display(member.species)} · empty-handed")
+                    PanelRow(f"{display_species(member.species)} · empty-handed")
                 )
         return PanelSection(
             f"Pickup · {ready} to collect" if ready else "Pickup",

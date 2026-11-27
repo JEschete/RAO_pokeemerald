@@ -3,7 +3,9 @@ from dataclasses import dataclass
 from retroarch_overlay.core.contracts import MemoryReader
 from retroarch_overlay.models import PanelAction, PanelRow, PanelSection
 
+from .memory import VARS_OFFSET, VARS_START
 from .state import PokemonState
+from .text import display_species
 
 
 BERRY_TREES_OFFSET = 0x169C
@@ -12,8 +14,6 @@ BERRY_TREE_COUNT = 128
 BERRY_TREES_SIZE = BERRY_TREE_SIZE * BERRY_TREE_COUNT
 OUTBREAK_OFFSET = 0x2B90
 OUTBREAK_SIZE = 0x14
-VARS_OFFSET = 0x139C
-VARS_START = 0x4000
 LAST_TIME_UPDATE_OFFSET = 0xA0
 TIME_SIZE = 8
 
@@ -106,7 +106,7 @@ class RtcEventDashboard:
             ),
             PanelRow(f"Shoal Cave · {tide} tide"),
             PanelRow(
-                f"Mirage Island · {'PRESENT via ' + self._name(mirage_match.species) if mirage_match else f'no party match for {mirage:04X}'}"
+                f"Mirage Island · {'PRESENT via ' + display_species(mirage_match.species) if mirage_match else f'no party match for {mirage:04X}'}"
             ),
             PanelRow(f"Lilycove lottery · {lottery:05d}"),
         ]
@@ -120,7 +120,7 @@ class RtcEventDashboard:
             )
             details.append(
                 PanelRow(
-                    f"Outbreak · {self._name(species)} · Lv {outbreak[4]} · "
+                    f"Outbreak · {display_species(species)} · Lv {outbreak[4]} · "
                     f"{map_name} · {outbreak[0x11]}% · {int.from_bytes(outbreak[0x12:0x14], 'little')} day(s)"
                 )
             )
@@ -207,7 +207,3 @@ class RtcEventDashboard:
     def _flag(self, flags: bytes, name: str) -> bool:
         flag_id = self._flag_ids.get(name)
         return flag_id is not None and flag_id // 8 < len(flags) and bool(flags[flag_id // 8] & (1 << (flag_id % 8)))
-
-    @staticmethod
-    def _name(species: str) -> str:
-        return " ".join(word.capitalize() for word in species.removeprefix("SPECIES_").split("_"))

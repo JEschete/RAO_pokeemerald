@@ -15,6 +15,7 @@ from .state import (
     STAT_NAMES,
     StoredPokemonState,
 )
+from .text import display_species
 
 
 def build_family_map(
@@ -53,12 +54,6 @@ def build_family_map(
     return canonical
 
 
-def _display(species: str) -> str:
-    return " ".join(
-        word.capitalize() for word in species.removeprefix("SPECIES_").split("_")
-    )
-
-
 class WildScout:
     def __init__(self, family_map: dict[str, str]) -> None:
         self._family_map = family_map
@@ -73,6 +68,7 @@ class WildScout:
         boxed: tuple[StoredPokemonState, ...] = (),
         *,
         box_error: str = "",
+        box_scan_progress: tuple[int, int] | None = None,
     ) -> PanelSection | None:
         ivs = opponent.ivs
         total = sum(ivs)
@@ -91,6 +87,17 @@ class WildScout:
             ),
         ]
         rows.append(self._verdict_row(opponent, party, boxed, total))
+        if (
+            box_scan_progress is not None
+            and box_scan_progress[0] < box_scan_progress[1]
+            and not box_error
+        ):
+            rows.append(
+                PanelRow(
+                    f"PC box scan {box_scan_progress[0]}/{box_scan_progress[1]}",
+                    emphasis="muted",
+                )
+            )
         if box_error:
             rows.append(
                 PanelRow(
@@ -99,7 +106,7 @@ class WildScout:
                 )
             )
         return PanelSection(
-            f"Wild IVs · {_display(opponent.species)}",
+            f"Wild IVs · {display_species(opponent.species)}",
             tuple(rows),
             priority=7,
             role="urgent",
@@ -146,18 +153,18 @@ class WildScout:
         difference = total - best_total
         if difference > 0:
             return PanelRow(
-                f"Better than your {_display(species)} ({best_total}) · {source}",
+                f"Better than your {display_species(species)} ({best_total}) · {source}",
                 emphasis="success",
                 chips=(PanelChip(f"UPGRADE +{difference}", "#27824a"),),
             )
         if difference == 0:
             return PanelRow(
-                f"Same IV total as your {_display(species)} ({best_total}) · {source}",
+                f"Same IV total as your {display_species(species)} ({best_total}) · {source}",
                 emphasis="muted",
                 chips=(PanelChip("TIED", "#687064"),),
             )
         return PanelRow(
-            f"Your {_display(species)} is better ({best_total}) · {source}",
+            f"Your {display_species(species)} is better ({best_total}) · {source}",
             emphasis="muted",
             chips=(PanelChip(f"{difference} IVs", "#687064"),),
         )

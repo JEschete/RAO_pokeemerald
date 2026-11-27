@@ -4,6 +4,8 @@ from retroarch_overlay.core.contracts import MemoryReader
 from retroarch_overlay.models import PanelAction, PanelRow, PanelSection
 
 from .state import BoxPokemonState, PokemonState, decode_box_pokemon
+from .experience import experience_for_level
+from .text import display_species
 
 
 DAYCARE_OFFSET = 0x3030
@@ -14,6 +16,41 @@ OFFSPRING_PERSONALITY_OFFSET = 0x118
 EGG_STEP_COUNTER_OFFSET = 0x11C
 ABILITY_MAGMA_ARMOR = 40
 ABILITY_FLAME_BODY = 49
+EGG_GROUP_DITTO = 13
+EGG_GROUP_NO_EGGS_DISCOVERED = 15
+EGG_GROUP_NAMES = (
+    "EGG_GROUP_NONE",
+    "EGG_GROUP_MONSTER",
+    "EGG_GROUP_WATER_1",
+    "EGG_GROUP_BUG",
+    "EGG_GROUP_FLYING",
+    "EGG_GROUP_FIELD",
+    "EGG_GROUP_FAIRY",
+    "EGG_GROUP_GRASS",
+    "EGG_GROUP_HUMAN_LIKE",
+    "EGG_GROUP_WATER_3",
+    "EGG_GROUP_MINERAL",
+    "EGG_GROUP_AMORPHOUS",
+    "EGG_GROUP_WATER_2",
+    "EGG_GROUP_DITTO",
+    "EGG_GROUP_DRAGON",
+    "EGG_GROUP_NO_EGGS_DISCOVERED",
+)
+EGG_GROUP_IDS = {name: index for index, name in enumerate(EGG_GROUP_NAMES)}
+
+
+def egg_group_ids(values) -> tuple[int, ...]:
+    """Egg groups as the game's numbers; the knowledge file stores names."""
+    return tuple(
+        EGG_GROUP_IDS[value] if isinstance(value, str) else int(value)
+        for value in values
+    )
+
+
+def steps_until_egg_check(second_parent_steps: int) -> int:
+    """The game rolls for an egg when the second parent's step count ends in 0xFF."""
+    low = second_parent_steps & 0xFF
+    return 256 if low == 0xFF else 0xFF - low
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,11 +121,16 @@ class DaycareDashboard:
             else 0
         )
         eggs = [member for member in party if member.is_egg]
+        if pending:
+            status = "Egg ready"
+        elif not deposited:
+            status = "Empty"
+        elif len(deposited) == 1:
+            status = "Needs a partner"
+        else:
+            status = self._compatibility_label(compatibility)
         rows = (
-            PanelRow(
-                f"Deposited {len(deposited)}/2 · "
-                f"{'Egg ready' if pending else self._compatibility_label(compatibility)}"
-            ),
+            PanelRow(f"Deposited {len(deposited)}/2 · {status}"),
             PanelRow(f"Party eggs {len(eggs)}"),
         )
         details = [PanelRow("DAYCARE")]
@@ -101,7 +143,7 @@ class DaycareDashboard:
             )
             details.append(
                 PanelRow(
-                    f"{self._name(entry.pokemon.species)} · Lv {current_level} · "
+                    f"{display_species(entry.pokemon.species)} · Lv {current_level} · "
                     f"{entry.steps} EXP gained"
                 )
             )
@@ -112,6 +154,14 @@ class DaycareDashboard:
                     f"{self._compatibility_label(compatibility)}"
                 )
             )
+            if compatibility and not pending:
+                details.append(
+                    PanelRow(
+                        "Next egg check in "
+                        f"{steps_until_egg_check(deposited[1].steps)} steps · "
+                        f"{compatibility}% chance"
+                    )
+                )
         details.append(PanelRow(f"Pending egg · {'YES' if pending else 'no'}"))
         if eggs:
             details.append(PanelRow("PARTY EGGS"))
@@ -148,13 +198,18 @@ class DaycareDashboard:
     def _compatibility(self, first: BoxPokemonState, second: BoxPokemonState) -> int:
         first_info = self._species_info[first.species]
         second_info = self._species_info[second.species]
-        first_groups = tuple(first_info.get("egg_groups", ()))
-        second_groups = tuple(second_info.get("egg_groups", ()))
-        if not first_groups or not second_groups or 15 in first_groups or 15 in second_groups:
+        first_groups = egg_group_ids(first_info.get("egg_groups", ()))
+        second_groups = egg_group_ids(second_info.get("egg_groups", ()))
+        if not first_groups or not second_groups:
             return 0
-        if 13 in first_groups and 13 in second_groups:
+        # Like GetDaycareCompatibilityScore, only the first group decides
+        # No Eggs and Ditto.
+        firsts = (first_groups[0], second_groups[0])
+        if EGG_GROUP_NO_EGGS_DISCOVERED in firsts:
             return 0
-        if 13 in first_groups or 13 in second_groups:
+        if firsts == (EGG_GROUP_DITTO, EGG_GROUP_DITTO):
+            return 0
+        if EGG_GROUP_DITTO in firsts:
             return 20 if first.ot_id == second.ot_id else 50
         first_gender = self._gender(first, int(first_info.get("gender_ratio", 255)))
         second_gender = self._gender(second, int(second_info.get("gender_ratio", 255)))
@@ -179,7 +234,7 @@ class DaycareDashboard:
     def _level_for_experience(self, species: str, experience: int) -> int:
         growth = str(self._species_info[species]["growth_rate"])
         level = 1
-        while level < 100 and _experience_for_level(growth, level + 1) <= experience:
+        while level < 100 and experience_for_level(growth, level + 1) <= experience:
             level += 1
         return level
 
@@ -200,33 +255,3 @@ class DaycareDashboard:
     @staticmethod
     def _compatibility_label(value: int) -> str:
         return {0: "Incompatible", 20: "Low", 50: "Medium", 70: "High"}.get(value, "Unknown")
-
-    @staticmethod
-    def _name(species: str) -> str:
-        return " ".join(word.capitalize() for word in species.removeprefix("SPECIES_").split("_"))
-
-
-def _experience_for_level(growth: str, level: int) -> int:
-    if level <= 1:
-        return level
-    if growth == "GROWTH_FAST":
-        return 4 * level**3 // 5
-    if growth == "GROWTH_MEDIUM_FAST":
-        return level**3
-    if growth == "GROWTH_MEDIUM_SLOW":
-        return 6 * level**3 // 5 - 15 * level**2 + 100 * level - 140
-    if growth == "GROWTH_SLOW":
-        return 5 * level**3 // 4
-    if growth == "GROWTH_ERRATIC":
-        if level <= 50:
-            return (100 - level) * level**3 // 50
-        if level <= 68:
-            return (150 - level) * level**3 // 100
-        if level <= 98:
-            return ((1911 - 10 * level) // 3) * level**3 // 500
-        return (160 - level) * level**3 // 100
-    if level <= 15:
-        return ((level + 1) // 3 + 24) * level**3 // 50
-    if level <= 36:
-        return (level + 14) * level**3 // 50
-    return (level // 2 + 32) * level**3 // 50

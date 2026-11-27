@@ -6,6 +6,7 @@ from .mapdata import (
     KIND_BERRY,
     KIND_FEEBAS,
     KIND_HIDDEN,
+    KIND_HIDDEN_POKEMON,
     KIND_ITEM,
     KIND_REMATCH,
     KIND_TRAINER,
@@ -19,6 +20,7 @@ COMPLETED_TEXT = {
     KIND_REMATCH: ("Defeated - rematch available", "Not yet battled"),
     KIND_ITEM: ("Collected", "Still on the ground"),
     KIND_HIDDEN: ("Collected", "Still buried"),
+    KIND_HIDDEN_POKEMON: ("Gone - caught, defeated or fled", "Still hiding here"),
 }
 
 

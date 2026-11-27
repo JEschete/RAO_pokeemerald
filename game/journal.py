@@ -7,15 +7,15 @@ ups. The first observation of a playthrough only records a baseline.
 """
 
 import json
-import re
 import time
 from pathlib import Path
 
 from retroarch_overlay.models import PanelAction, PanelRow, PanelSection
 
+from .memory import BADGE_FLAG_START
 from .state import PokemonState
+from .text import display_species_with_numbers
 
-BADGE_FLAG_START = 0x867
 BADGE_NAMES = (
     "Stone Badge", "Knuckle Badge", "Dynamo Badge", "Heat Badge",
     "Balance Badge", "Feather Badge", "Mind Badge", "Rain Badge",
@@ -26,13 +26,6 @@ SYMBOL_FLAG_NAMES = tuple(
     for color in ("Silver", "Gold")
 )
 MEMORY_EVENTS = 200
-
-
-def _display_species(species: str) -> str:
-    label = " ".join(
-        word.capitalize() for word in species.removeprefix("SPECIES_").split("_")
-    )
-    return re.sub(r"(?<=\D)(?=\d)", " ", label)
 
 
 class SessionJournal:
@@ -205,7 +198,9 @@ class EventDetector:
                 number = index * 8 + bit + 1
                 species = self._species_by_number.get(number)
                 if species is not None:
-                    events.append(("caught", f"Caught {_display_species(species)}"))
+                    events.append(
+                        ("caught", f"Caught {display_species_with_numbers(species)}")
+                    )
         return events
 
     def _flag_events(self, event_flags: bytes) -> list[tuple[str, str]]:
@@ -232,15 +227,15 @@ class EventDetector:
                 events.append(
                     (
                         "level",
-                        f"{_display_species(member.species)} grew to Lv {member.level}",
+                        f"{display_species_with_numbers(member.species)} grew to Lv {member.level}",
                     )
                 )
             elif species != member.species:
                 events.append(
                     (
                         "evolution",
-                        f"{_display_species(species)} evolved into "
-                        f"{_display_species(member.species)}",
+                        f"{display_species_with_numbers(species)} evolved into "
+                        f"{display_species_with_numbers(member.species)}",
                     )
                 )
         return events

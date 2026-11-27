@@ -14,6 +14,7 @@ from retroarch_overlay.models import (
     MapOverlay,
     MapPosition,
     OverlaySnapshot,
+    PanelAction,
     PanelRow,
     PanelSection,
     RetroArchStatus,
@@ -23,8 +24,10 @@ from retroarch_overlay.retroarch import RetroArchError
 from .battle_view import BattleSnapshotBuilder
 from .contest import POKEBLOCKS_SIZE, decode_pokeblocks
 from .daycare import DaycareDashboard
+from .exp_multiplier import EXP_RATES, ExpMultiplierController
 from .factory import FactoryAdvisor
 from .frontier import BattleFrontierDashboard
+from .helditems import HeldItemScout
 from .hunt import HuntTracker
 from .icons import SpeciesIconCache
 from .journal import EventDetector, SessionJournal
@@ -35,10 +38,13 @@ from .repel import repel_section
 from .wildiv import WildScout, build_family_map
 from .legendary import LegendaryDashboard
 from .mapdata import EmeraldMapCatalog
-from .mapoverlays import EmeraldOverlayBuilder, feebas_waypoints
+from .mapoverlays import EmeraldOverlayBuilder, feebas_waypoints, flag_is_set
 from .worldmap import (
+    catchable_waypoints,
     load_region_sections,
+    location_sections,
     parse_region_layout,
+    section_cells,
     section_positions,
     world_waypoints,
 )
@@ -46,9 +52,18 @@ from .manifest import RA_GAME_ID, RA_HASHES
 from .memory import (
     EWRAM_END,
     EWRAM_START,
+    PARTY_SIZE,
+    PLAYER_PARTY_ADDRESS,
+    PLAYER_PARTY_COUNT_ADDRESS,
+    POKEMON_SIZE,
+    ROM_GAME_CODE_ADDRESS,
     SAVE_BLOCK_1_POINTER,
     SAVE_BLOCK_2_POINTER,
+    VARS_OFFSET,
+    VARS_SIZE,
+    VARS_START,
     SavePointers,
+    SnapshotMemoryReader,
     verify_save_pointers,
 )
 from .navigator import ObjectiveNavigator
@@ -60,13 +75,26 @@ from .overworld import (
     ROAMER_SIZE,
 )
 from .poc import PocPlanner
+from .poc_windows import load_windows
 from .presenter import EmeraldPresenter
+from .roamer import RoamerTracker
 from .rtc_events import RtcEventDashboard
+from .scott import ScottDashboard
 from .state import PokemonState, decode_party
+from .text import display_constant_with_numbers as _display_constant
+from .text import normalize_map_name as _normalize_map_name
 from .tracker import BattleParticipationTracker, TrainingAreaTracker
 
 
 LOGGER = logging.getLogger(__name__)
+OPTIONAL_FEATURE_ERRORS = (
+    OSError,
+    RetroArchError,
+    ValueError,
+    KeyError,
+    IndexError,
+    TypeError,
+)
 
 PLAYER_POS_OFFSET = 0x00
 FEEBAS_MAP_NAME = "Route119"
@@ -76,23 +104,7 @@ FLAGS_OFFSET = 0x1270
 FLAGS_SIZE = 0x160
 REMATCHES_OFFSET = 0x9CA
 REMATCHES_SIZE = 100
-PLAYER_PARTY_COUNT_ADDRESS = 0x020244E9
-PLAYER_PARTY_ADDRESS = 0x020244EC
-PARTY_SIZE = 6
-POKEMON_SIZE = 0x64
 POKEBLOCKS_OFFSET = 0x848
-VARS_OFFSET = 0x139C
-VARS_START = 0x4000
-
-
-def _normalize_map_name(name: str) -> str:
-    return re.sub(r"[^A-Z0-9]", "", name.removeprefix("MAP_").upper())
-
-
-def _display_constant(value: str, prefix: str) -> str:
-    words = value.removeprefix(prefix).split("_")
-    label = " ".join(word.capitalize() for word in words)
-    return re.sub(r"(?<=\D)(?=\d)", " ", label)
 
 
 def _display_map_name(value: str) -> str:
@@ -108,21 +120,6 @@ class EmeraldAdapter:
     DISPLAY_SPEC = GameDisplaySpec("gba", 240, 160, "integer", 6)
     ra_game_id = RA_GAME_ID
     ra_hashes = RA_HASHES
-    REQUIRED_DECOMP_FILES = (
-        Path("src/data/wild_encounters.json"),
-        Path("data/maps/map_groups.json"),
-        Path("include/constants/pokedex.h"),
-        Path("include/constants/species.h"),
-        Path("include/constants/flags.h"),
-        Path("include/constants/opponents.h"),
-        Path("src/data/pokemon/species_info.h"),
-        Path("src/battle_setup.c"),
-        Path("include/constants/metatile_behaviors.h"),
-        Path("src/metatile_behavior.c"),
-        Path("data/tilesets/primary/general/metatile_attributes.bin"),
-        Path("data/tilesets/secondary/fortree/metatile_attributes.bin"),
-        Path("data/layouts/Route119/map.bin"),
-    )
 
     def __init__(
         self,
@@ -134,7 +131,6 @@ class EmeraldAdapter:
         icon_renderer=None,
         icon_cache_directory: Path | None = None,
     ) -> None:
-        self._validate_decomp_root(pokeemerald_root)
         self._account_progress = account_progress
         self._map_catalog = map_catalog
         self._map_document = map_document
@@ -143,21 +139,31 @@ class EmeraldAdapter:
         )
         self._region_sections: dict = {}
         self._section_positions: dict = {}
+        self._section_cells: dict = {}
         self._section_groups: dict = {}
+        self._location_sections: dict = {}
         if map_catalog is not None:
             try:
                 self._region_sections = load_region_sections(pokeemerald_root)
+                layout = parse_region_layout(pokeemerald_root)
                 self._section_positions = section_positions(
-                    parse_region_layout(pokeemerald_root), self._region_sections
+                    layout, self._region_sections
                 )
+                self._section_cells = section_cells(layout)
             except (OSError, ValueError):
                 self._region_sections = {}
                 self._section_positions = {}
+                self._section_cells = {}
             for entry in map_catalog.entries:
                 if entry.region_section:
                     self._section_groups.setdefault(
                         entry.region_section, []
                     ).append(entry)
+            self._location_sections = location_sections(
+                map_catalog.entries,
+                map_catalog.section_parents,
+                self._section_positions,
+            )
         self._world_cache_key: tuple = ()
         self._world_cache: tuple = ()
         self._training_tracker = TrainingAreaTracker(state_directory)
@@ -167,6 +173,21 @@ class EmeraldAdapter:
         self._training_cache_path: Path | None = None
         self._player_trainer_id = 0
         self._current_party: tuple[PokemonState, ...] = ()
+        self._deferred_effects: list[Callable[[], None]] | None = None
+        self._rom_validated = False
+        self._exp_multiplier = ExpMultiplierController()
+        self._exp_multiplier_actions = tuple(
+            PanelAction(
+                f"Set {rate}×",
+                f"Set battle EXP multiplier to {rate}×",
+                (),
+                key=f"exp-rate-{rate}",
+                command=lambda selected=rate: self._exp_multiplier.set_rate(
+                    selected
+                ),
+            )
+            for rate in EXP_RATES
+        )
 
         knowledge = EmeraldKnowledge.load(
             Path(__file__).resolve().parent / "data" / "emerald_knowledge.json"
@@ -215,6 +236,9 @@ class EmeraldAdapter:
         self._item_names = {
             int(item_id): str(name)
             for item_id, name in knowledge["items"].items()
+        }
+        self._item_ids_by_name = {
+            name: item_id for item_id, name in self._item_names.items()
         }
         self._move_info = {
             int(move_id): values
@@ -284,11 +308,21 @@ class EmeraldAdapter:
             self._ability_names,
             type_chart_rows,
             icon_for=self._icon_cache.path_for,
+            item_ids=self._item_ids_by_name,
         )
         self._poc_planner = PocPlanner(
-            knowledge.document, self._national_dex_numbers
+            knowledge.document,
+            self._national_dex_numbers,
+            self._load_poc_windows(),
         )
         self._wild_scout = WildScout(build_family_map(knowledge["evolutions"]))
+        self._held_item_scout = HeldItemScout(
+            self._item_names,
+            self._species_info,
+            self._move_info,
+            type_chart_rows,
+            icon_for=self._presenter.icon_path,
+        )
         self._battle_builder = BattleSnapshotBuilder(
             self._species_by_id,
             self._national_dex_numbers,
@@ -298,6 +332,8 @@ class EmeraldAdapter:
             self.DISPLAY_SPEC,
             hunt=self._hunt_tracker,
             wild_scout=self._wild_scout,
+            held_items=self._held_item_scout,
+            defer_effect=self._defer_effect,
         )
         self._event_detector = EventDetector(
             {
@@ -336,6 +372,10 @@ class EmeraldAdapter:
         self._frontier_dashboard = BattleFrontierDashboard(
             self._flag_ids, variable_ids, self._factory_advisor
         )
+        self._scott_dashboard = ScottDashboard(self._flag_ids, variable_ids)
+        self._roamer_tracker = RoamerTracker(
+            self._species_by_id, self._map_constants_by_id, self._map_names_by_id
+        )
         self._overworld = OverworldPresenter(
             account_progress=account_progress,
             field_definitions=self._field_definitions,
@@ -350,19 +390,28 @@ class EmeraldAdapter:
             growth_rates=self._growth_rates,
             training_tracker=self._training_tracker,
             poc_planner=self._poc_planner,
+            defer_effect=self._defer_effect,
+            item_ids=self._item_ids_by_name,
         )
 
     def activate(self, _content_key: tuple[str, str, str]) -> None:
+        self._rom_validated = False
         self.reset_session()
 
     def deactivate(self) -> None:
+        self._rom_validated = False
         self.reset_session()
+        self._exp_multiplier.reset_runtime(reset_rate=True)
+
+    def capture(self, memory: MemoryReader) -> None:
+        self._exp_multiplier.capture(memory)
 
     def reset_session(self) -> None:
         self._world_cache_key = ()
         self._world_cache = ()
         self._battle_tracker.end()
         self._battle_builder.reset_session()
+        self._exp_multiplier.reset_runtime()
         self._training_tracker.reset_session()
         self._hunt_tracker.reset_session()
         self._journal.reset_session()
@@ -383,6 +432,13 @@ class EmeraldAdapter:
         return "emerald" in status.content.casefold()
 
     def snapshot(self, memory: MemoryReader) -> OverlaySnapshot:
+        if not self._rom_validated:
+            game_code = memory.read_memory(ROM_GAME_CODE_ADDRESS, 4)
+            if len(game_code) != 4 or game_code[:3] != b"BPE":
+                raise RetroArchError(
+                    "The loaded content does not have a Pokémon Emerald ROM game code"
+                )
+            self._rom_validated = True
         pointer = int.from_bytes(
             memory.read_memory(SAVE_BLOCK_1_POINTER, 4), "little"
         )
@@ -409,9 +465,10 @@ class EmeraldAdapter:
         save_block_2 = self._save_block_2_pointer(memory)
         pointers = SavePointers(pointer, save_block_2)
         self._select_player_context(memory, save_block_2)
-        result = self._snapshot(memory, pointer, save_block_2)
         try:
-            verify_save_pointers(memory, pointers)
+            result, effects = self._verified_snapshot(
+                memory, pointer, save_block_2, pointers
+            )
         except RetroArchError:
             # CB2_InitBattle() calls MoveSaveBlocks_ResetHeap(), so Emerald
             # relocates SaveBlock1/2 on every battle entry. That is a legitimate
@@ -424,9 +481,38 @@ class EmeraldAdapter:
             save_block_2 = self._save_block_2_pointer(memory)
             pointers = SavePointers(pointer, save_block_2)
             self._select_player_context(memory, save_block_2)
-            result = self._snapshot(memory, pointer, save_block_2)
-            verify_save_pointers(memory, pointers)
+            result, effects = self._verified_snapshot(
+                memory, pointer, save_block_2, pointers
+            )
+        for effect in effects:
+            effect()
         return result
+
+    def _verified_snapshot(
+        self,
+        memory: MemoryReader,
+        save_block_1: int,
+        save_block_2: int,
+        pointers: SavePointers,
+    ) -> tuple[OverlaySnapshot, tuple[Callable[[], None], ...]]:
+        self._deferred_effects = []
+        try:
+            snapshot_memory = SnapshotMemoryReader(
+                memory, ((save_block_1 + VARS_OFFSET, VARS_SIZE),)
+            )
+            result = self._snapshot(
+                snapshot_memory, save_block_1, save_block_2
+            )
+            verify_save_pointers(memory, pointers)
+            return result, tuple(self._deferred_effects)
+        finally:
+            self._deferred_effects = None
+
+    def _defer_effect(self, effect: Callable[[], None]) -> None:
+        if self._deferred_effects is None:
+            effect()
+        else:
+            self._deferred_effects.append(effect)
 
     def _select_player_context(
         self,
@@ -464,7 +550,9 @@ class EmeraldAdapter:
         )
         if len(event_flags) != FLAGS_SIZE:
             raise RetroArchError("Emerald progression read was incomplete")
-        self._record_journal_events(caught_flags, event_flags)
+        self._defer_effect(
+            lambda: self._record_journal_events(caught_flags, event_flags)
+        )
         map_position = self._map_position(memory, save_block_1, map_group, map_number)
         map_overlays = self._map_marker_overlays(
             memory, save_block_1, map_group, map_number, event_flags, caught_flags
@@ -476,11 +564,13 @@ class EmeraldAdapter:
             caught_flags,
             map_name,
             location,
+            self._map_type(map_group, map_number),
             self._current_party,
         )
         if battle is not None:
             return replace(
                 battle,
+                sections=battle.sections + (self._exp_multiplier_section(),),
                 map_position=map_position,
                 map_document=self._map_document,
                 map_overlays=map_overlays,
@@ -563,9 +653,16 @@ class EmeraldAdapter:
             section = self._safe_optional_section(title, section_key, builder)
             if section is not None:
                 sections.append(section)
-        sections.append(
-            self._overworld.collection_section(
-                memory, save_block_1, event_flags
+        sections.append(self._exp_multiplier_section())
+        sections.extend(
+            self._safe_optional_sections(
+                "Collections",
+                "collections",
+                lambda: (
+                    self._overworld.collection_section(
+                        memory, save_block_1, event_flags
+                    ),
+                ),
             )
         )
         return OverlaySnapshot(
@@ -577,6 +674,24 @@ class EmeraldAdapter:
             map_document=self._map_document,
             map_overlays=map_overlays,
             display_spec=self.DISPLAY_SPEC,
+        )
+
+    def _exp_multiplier_section(self) -> PanelSection:
+        rate = self._exp_multiplier.rate
+        return PanelSection(
+            "Battle EXP multiplier",
+            (
+                PanelRow(
+                    f"Current rate · {rate}×",
+                    emphasis="success" if rate > 1 else "muted",
+                    detail=self._exp_multiplier.status,
+                ),
+            ),
+            actions=self._exp_multiplier_actions,
+            priority=100,
+            role="urgent",
+            compact_rows=(PanelRow(f"Battle EXP · {rate}×"),),
+            key="battle-exp-multiplier",
         )
 
     def _map_position(
@@ -608,6 +723,12 @@ class EmeraldAdapter:
             # Out-of-range coordinates would wrap to the far edge of the map.
             return None
         return MapPosition("Hoenn", entry.numeric_id, x, y)
+
+    def _map_type(self, map_group: int, map_number: int) -> str:
+        if self._map_catalog is None:
+            return ""
+        entry = self._map_catalog.entry(map_group, map_number)
+        return entry.map_type if entry is not None else ""
 
     def _map_marker_overlays(
         self,
@@ -642,6 +763,18 @@ class EmeraldAdapter:
         world = self._world_overlay(event_flags, caught_flags)
         return overlays + world if world else overlays
 
+    @staticmethod
+    def _load_poc_windows() -> dict:
+        path = Path(__file__).resolve().parent / "data" / "poc_achievements.json"
+        try:
+            return load_windows(path)
+        except (OSError, ValueError, KeyError, TypeError):
+            LOGGER.exception(
+                "Professor Oak achievement windows unavailable; using the "
+                "estimated gate plan"
+            )
+            return {}
+
     def _world_overlay(self, event_flags: bytes, caught_flags: bytes) -> tuple:
         if not self._region_sections or not self._section_groups:
             return ()
@@ -662,6 +795,17 @@ class EmeraldAdapter:
                 self._section_positions,
                 self._map_catalog.section_parents if self._map_catalog else {},
             )
+            icons = catchable_waypoints(
+                self._poc_planner.catchable_sources(
+                    caught_flags, event_flags, flag_is_set
+                ),
+                self._location_sections,
+                self._region_sections,
+                self._section_positions,
+                self._section_cells,
+                self._icon_cache.path_for,
+            )
+            waypoints = icons + waypoints
             self._world_cache_key = key
             self._world_cache = (MapOverlay("hoenn", waypoints),) if waypoints else ()
         return self._world_cache
@@ -684,31 +828,64 @@ class EmeraldAdapter:
         sections = []
         try:
             training_method = self._overworld.training_method(memory, map_name)
-        except (RetroArchError, ValueError):
+        except OPTIONAL_FEATURE_ERRORS:
+            LOGGER.exception("Pokemon Emerald training method read failed")
             training_method = None
-        for section in (
-            self._overworld.missable_section(map_name, event_flags),
-            self._overworld.poc_section(
-                caught_flags,
-                event_flags,
-                encounter,
-                location,
-                self._current_party,
-                training_method,
+        builders: tuple[
+            tuple[str, str, Callable[[], PanelSection | None]], ...
+        ] = (
+            ("Missables", "missables", lambda: self._overworld.missable_section(map_name, event_flags)),
+            (
+                "Professor Oak Challenge",
+                "poc",
+                lambda: self._overworld.poc_section(
+                    caught_flags,
+                    event_flags,
+                    encounter,
+                    location,
+                    self._current_party,
+                    training_method,
+                ),
             ),
-            self._overworld.achievement_section(),
-            self._overworld.roamer_section(
-                memory, save_block_1, map_group, map_number
-            )
-            if encounter is not None
-            else None,
-            self._overworld.feebas_section(memory, save_block_1, map_name)
-            if encounter is not None
-            else None,
-            self._overworld.nearby_achievement_section(
-                map_name, event_flags
+            ("Achievements", "achievements", self._overworld.achievement_section),
+            (
+                "Roamer",
+                "roamer",
+                lambda: self._roamer_tracker.section(
+                    memory, save_block_1, (map_group, map_number)
+                ),
             ),
-        ):
+            (
+                "Feebas",
+                "feebas",
+                lambda: self._overworld.feebas_section(
+                    memory, save_block_1, map_name
+                )
+                if encounter is not None
+                else None,
+            ),
+            (
+                "Nearby achievements",
+                "nearby-achievements",
+                lambda: self._overworld.nearby_achievement_section(
+                    map_name, event_flags
+                ),
+            ),
+            (
+                "Scott meetings",
+                "scott",
+                lambda: self._scott_dashboard.section(
+                    memory,
+                    save_block_1,
+                    event_flags,
+                    self._account_progress.unlocked_ids
+                    if self._account_progress
+                    else frozenset(),
+                ),
+            ),
+        )
+        for title, key, builder in builders:
+            section = self._safe_optional_section(title, key, builder)
             if section is not None:
                 sections.append(section)
         sections.extend(
@@ -723,12 +900,12 @@ class EmeraldAdapter:
             )
         )
         sections.extend(
-            self._overworld.completion_sections(
-                memory,
-                save_block_1,
-                map_name,
-                event_flags,
-                rematches,
+            self._safe_optional_sections(
+                "Route completion",
+                "completion",
+                lambda: self._overworld.completion_sections(
+                    memory, save_block_1, map_name, event_flags, rematches
+                ),
             )
         )
         return sections
@@ -814,14 +991,7 @@ class EmeraldAdapter:
                 sections.extend(
                     self._party_presentations(memory, save_block_1)
                 )
-            except (
-                OSError,
-                RetroArchError,
-                ValueError,
-                KeyError,
-                IndexError,
-                TypeError,
-            ) as error:
+            except OPTIONAL_FEATURE_ERRORS as error:
                 LOGGER.exception("Pokemon Emerald party presentation failed")
                 sections.append(
                     PanelSection(
@@ -850,7 +1020,7 @@ class EmeraldAdapter:
             )
             for kind, text in events:
                 self._journal.record(kind, text)
-        except (OSError, ValueError, KeyError, IndexError, TypeError):
+        except OPTIONAL_FEATURE_ERRORS:
             LOGGER.exception("Pokemon Emerald journal detection failed")
 
     def _repel_steps(self, memory: MemoryReader, save_block_1: int) -> int:
@@ -905,14 +1075,7 @@ class EmeraldAdapter:
                 player_trainer_id=self._player_trainer_id,
             )
             return ""
-        except (
-            OSError,
-            RetroArchError,
-            ValueError,
-            KeyError,
-            IndexError,
-            TypeError,
-        ) as error:
+        except OPTIONAL_FEATURE_ERRORS as error:
             LOGGER.exception("Pokemon Emerald party state is unavailable")
             self._current_party = ()
             return str(error)
@@ -941,14 +1104,7 @@ class EmeraldAdapter:
     ) -> PanelSection | None:
         try:
             return builder()
-        except (
-            OSError,
-            RetroArchError,
-            ValueError,
-            KeyError,
-            IndexError,
-            TypeError,
-        ) as error:
+        except OPTIONAL_FEATURE_ERRORS as error:
             LOGGER.exception("Pokemon Emerald feature %s failed", title)
             return PanelSection(
                 f"{title} unavailable",
@@ -958,23 +1114,24 @@ class EmeraldAdapter:
                 key=key,
             )
 
-    @classmethod
-    def _validate_decomp_root(cls, pokeemerald_root: Path) -> None:
-        missing = [
-            path
-            for path in cls.REQUIRED_DECOMP_FILES
-            if not (pokeemerald_root / path).exists()
-        ]
-        if missing:
-            details = ", ".join(
-                str(path).replace("\\", "/") for path in missing[:4]
-            )
-            if len(missing) > 4:
-                details += f", and {len(missing) - 4} more"
-            raise FileNotFoundError(
-                "Pokémon Emerald support requires a pokeemerald decomp checkout. "
-                f"Expected it at {pokeemerald_root}. Missing: {details}. "
-                "Run git submodule update --init --recursive in the plugin repository."
+    @staticmethod
+    def _safe_optional_sections(
+        title: str,
+        key: str,
+        builder: Callable[[], tuple[PanelSection, ...]],
+    ) -> tuple[PanelSection, ...]:
+        try:
+            return builder()
+        except OPTIONAL_FEATURE_ERRORS as error:
+            LOGGER.exception("Pokemon Emerald feature %s failed", title)
+            return (
+                PanelSection(
+                    f"{title} unavailable",
+                    (PanelRow(str(error)),),
+                    priority=95,
+                    role="goals",
+                    key=key,
+                ),
             )
 
     @staticmethod

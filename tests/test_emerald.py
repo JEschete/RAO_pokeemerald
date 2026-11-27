@@ -21,7 +21,7 @@ from game.adapter import (
     POKEDEX_OWNED_OFFSET,
     REMATCHES_OFFSET,
     REMATCHES_SIZE,
-    ROAMER_LOCATION_ADDRESS,
+    ROAMER_HISTORY_ADDRESS,
     ROAMER_OFFSET,
     ROAMER_SIZE,
     PLAYER_POSITION_ADDRESS,
@@ -62,10 +62,30 @@ from game.rtc_events import (
 )
 from game.daycare import DAYCARE_OFFSET, DAYCARE_SIZE
 from game.frontier import FRONTIER_OFFSET, FRONTIER_SIZE
+from game.memory import SnapshotMemoryReader
 from game.achievements import ACHIEVEMENT_TITLES
 from game.battle_view import BATTLE_TYPE_BATTLE_TOWER, BATTLE_TYPE_SAFARI
 from retroarch_overlay.core.retroachievements import RAProgress
 from retroarch_overlay.models import RetroArchStatus
+from retroarch_overlay.retroarch import RetroArchError
+
+
+class SnapshotMemoryReaderTests(unittest.TestCase):
+    def test_prefetch_and_overlapping_reads_are_served_from_one_fetch(self) -> None:
+        class CountingMemory:
+            def __init__(self) -> None:
+                self.calls: list[tuple[int, int]] = []
+
+            def read_memory(self, address: int, size: int) -> bytes:
+                self.calls.append((address, size))
+                return bytes(range(address, address + size))
+
+        source = CountingMemory()
+        reader = SnapshotMemoryReader(source, ((100, 8),))
+
+        self.assertEqual(reader.read_memory(102, 2), bytes((102, 103)))
+        self.assertEqual(reader.read_memory(104, 3), bytes((104, 105, 106)))
+        self.assertEqual(source.calls, [(100, 8)])
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -160,6 +180,8 @@ class FakeMemory:
             self.roamer_location = bytes((roamer_group, roamer_number))
 
     def read_memory(self, address: int, size: int) -> bytes:
+        if (address, size) == (0x080000AC, 4):
+            return b"BPEE"
         if (address, size) == (SAVE_BLOCK_1_POINTER, 4):
             return self.save_block_1.to_bytes(4, "little")
         if (address, size) == (self.save_block_1 + 4, 2):
@@ -220,8 +242,8 @@ class FakeMemory:
             return bytes(self.rematches)
         if (address, size) == (self.save_block_1 + ROAMER_OFFSET, ROAMER_SIZE):
             return bytes(self.roamer)
-        if (address, size) == (ROAMER_LOCATION_ADDRESS, 2):
-            return self.roamer_location
+        if (address, size) == (ROAMER_HISTORY_ADDRESS, 8):
+            return bytes(6) + self.roamer_location
         if (address, size) == (self.save_block_1 + ITEM_POCKET_OFFSET, ITEM_POCKET_SIZE):
             return self.items
         if (address, size) == (self.save_block_1 + BERRY_POCKET_OFFSET, BERRY_POCKET_SIZE):
@@ -236,9 +258,20 @@ class FakeMemory:
             return self.frontier
         if (address, size) == (self.save_block_2 + LAST_TIME_UPDATE_OFFSET, TIME_SIZE):
             return self.last_time_update
-        if size == 2 and self.save_block_1 + VARS_OFFSET <= address < self.save_block_1 + VARS_OFFSET + 0x200:
-            variable_id = VARS_START + (address - self.save_block_1 - VARS_OFFSET) // 2
-            return self.variables.get(variable_id, 0).to_bytes(2, "little")
+        variable_start = self.save_block_1 + VARS_OFFSET
+        if (
+            variable_start <= address
+            and address + size <= variable_start + 0x200
+            and size % 2 == 0
+        ):
+            offset = address - variable_start
+            first_variable = VARS_START + offset // 2
+            return b"".join(
+                self.variables.get(first_variable + index, 0).to_bytes(
+                    2, "little"
+                )
+                for index in range(size // 2)
+            )
         if (address, size) == (self.save_block_1 + POKEBLOCKS_OFFSET, POKEBLOCKS_SIZE):
             return self.pokeblocks
         if (address, size) == (self.save_block_1 + DECORATION_INVENTORY_OFFSET, DECORATION_INVENTORY_SIZE):
@@ -278,6 +311,29 @@ class RelocatingMemory(FakeMemory):
                 self.save_block_2 = 0x02021000
                 self.player_trainer_id = self._replacement_trainer_id
             return self.save_block_1.to_bytes(4, "little")
+        return super().read_memory(address, size)
+
+
+class TornSnapshotMemory(FakeMemory):
+    def __init__(self, map_group: int, map_number: int) -> None:
+        super().__init__(map_group, map_number)
+        self._old_blocks: tuple[int, int] | None = None
+        self._did_relocate = False
+
+    def read_memory(self, address: int, size: int) -> bytes:
+        if (
+            not self._did_relocate
+            and (address, size) == (self.save_block_2 + 0x0A, 4)
+        ):
+            self._old_blocks = (self.save_block_1, self.save_block_2)
+            self.save_block_1 += 0x1000
+            self.save_block_2 += 0x1000
+            self._did_relocate = True
+            return (0xA5A5A5A5).to_bytes(4, "little")
+        if self._old_blocks is not None:
+            for base, length in zip(self._old_blocks, (0x4000, 0x1000)):
+                if base <= address and address + size <= base + length:
+                    return bytes([0xA5]) * size
         return super().read_memory(address, size)
 
 
@@ -383,6 +439,19 @@ class EmeraldAdapterTests(unittest.TestCase):
         self.assertFalse(self.adapter.supports(status, "0" * 32))
         self.assertTrue(self.adapter.supports(status))
 
+    def test_snapshot_rejects_non_emerald_rom_game_code(self) -> None:
+        class WrongRomMemory(FakeMemory):
+            def read_memory(self, address: int, size: int) -> bytes:
+                if (address, size) == (0x080000AC, 4):
+                    return b"BPGE"
+                return super().read_memory(address, size)
+
+        map_group, map_number = self.adapter.map_ids["MAP_ROUTE101"]
+        with self.assertRaisesRegex(RetroArchError, "Pokémon Emerald ROM game code"):
+            EmeraldAdapter(POKEEMERALD_ROOT).snapshot(
+                WrongRomMemory(map_group, map_number)
+            )
+
     def test_zero_save_pointer_waits_for_game(self) -> None:
         memory = FakeMemory(0, 0)
         memory.save_block_1 = 0
@@ -420,6 +489,20 @@ class EmeraldAdapterTests(unittest.TestCase):
         self.assertEqual(adapter._training_tracker.identity, "22222222")
         self.assertEqual(adapter._journal.identity, "22222222")
 
+    def test_torn_snapshot_does_not_persist_garbage_playthrough_state(self) -> None:
+        map_group, map_number = self.adapter.map_ids["MAP_ROUTE101"]
+        with tempfile.TemporaryDirectory() as directory:
+            adapter = EmeraldAdapter(
+                POKEEMERALD_ROOT, state_directory=Path(directory)
+            )
+            adapter.snapshot(TornSnapshotMemory(map_group, map_number))
+
+            names = {path.name for path in Path(directory).iterdir()}
+            self.assertNotIn("journal-a5a5a5a5.jsonl", names)
+            self.assertNotIn("hunt-a5a5a5a5.json", names)
+            self.assertNotIn("route-exp-a5a5a5a5.json", names)
+            self.assertEqual(adapter._player_trainer_id, 0x12345678)
+
     def test_interior_without_encounters_has_a_location_name(self) -> None:
         snapshot = self.adapter.snapshot(FakeMemory(1, 2))
         self.assertEqual(snapshot.location, "Littleroot Town · Mays House · 1F")
@@ -434,6 +517,28 @@ class EmeraldAdapterTests(unittest.TestCase):
             {row.text for row in details},
         )
         self.assertEqual(snapshot.sections[-1].title, "Collections")
+
+    def test_exp_multiplier_rate_buttons_update_the_snapshot(self) -> None:
+        snapshot = self.adapter.snapshot(FakeMemory(1, 2))
+        section = next(
+            section
+            for section in snapshot.sections
+            if section.key == "battle-exp-multiplier"
+        )
+        self.assertEqual(
+            tuple(action.label for action in section.actions),
+            ("Set 1×", "Set 2×", "Set 5×", "Set 10×"),
+        )
+        self.assertIsNotNone(section.actions[-1].command)
+        section.actions[-1].command()
+
+        updated = self.adapter.snapshot(FakeMemory(1, 2))
+        updated_section = next(
+            section
+            for section in updated.sections
+            if section.key == "battle-exp-multiplier"
+        )
+        self.assertEqual(updated_section.rows[0].text, "Current rate · 10×")
 
     def test_poc_details_change_with_current_route(self) -> None:
         route_101 = self.adapter.snapshot(
@@ -774,6 +879,43 @@ class EmeraldAdapterTests(unittest.TestCase):
             {section.title for section in snapshot.sections},
         )
 
+    def test_feebas_seed_is_read_from_saved_trend_table(self) -> None:
+        from game.feebas import feebas_spot_ids
+
+        # SaveBlock1 0x2E28-0x2E90 from a live save: oldMan, then five trends.
+        old_man_and_trends = bytes(0x40) + bytes.fromhex(
+            "c364ab904014291a2b2ce25331141e1aa766542b3314321a"
+            "861da0dd101405188357c0e307140c18"
+        )
+
+        class TrendMemory(FakeMemory):
+            def read_memory(self, address: int, size: int) -> bytes:
+                offset = address - (self.save_block_1 + 0x2E28)
+                if 0 <= offset and offset + size <= len(old_man_and_trends):
+                    return old_man_and_trends[offset : offset + size]
+                return super().read_memory(address, size)
+
+        map_group, map_number = self.adapter.map_ids["MAP_ROUTE119"]
+        spot_id = feebas_spot_ids(0x90AB)[0]
+        self.assertNotIn(spot_id, feebas_spot_ids(0))
+        target_x, target_y = next(
+            position
+            for position, candidate in self.adapter._route119_fishing_spots.items()
+            if candidate == spot_id
+        )
+        position = bytearray(9)
+        position[0:2] = (target_x + 7).to_bytes(2, "little")
+        position[2:4] = (target_y + 8).to_bytes(2, "little")
+        position[8] = 2
+
+        snapshot = self.adapter.snapshot(
+            TrendMemory(map_group, map_number, feebas_position=bytes(position))
+        )
+
+        section = next(section for section in snapshot.sections if section.key == "feebas")
+        self.assertEqual(section.title, "RA · One Tile Away from Beauty")
+        self.assertIn(f"spot {spot_id}", section.rows[0].text)
+
     def test_feebas_tile_list_is_available_everywhere_on_route_119(self) -> None:
         map_group, map_number = self.adapter.map_ids["MAP_ROUTE119"]
 
@@ -854,6 +996,7 @@ class EmeraldAdapterTests(unittest.TestCase):
                 "Rewards if defeated",
                 "Wild IVs · Zigzagoon",
                 "Catch chances",
+                "Battle EXP multiplier",
             ),
         )
         self.assertIn("Speed", snapshot.sections[1].rows[0].text)
@@ -885,6 +1028,13 @@ class EmeraldAdapterTests(unittest.TestCase):
         )
 
         first = adapter.snapshot(memory)
+        self.assertEqual(memory.storage_reads, 1)
+        first_iv_section = next(
+            section for section in first.sections if section.key == "wild-ivs"
+        )
+        self.assertIn("PC box scan 1/14", {row.text for row in first_iv_section.rows})
+        for _ in range(POKEMON_STORAGE_BOX_COUNT - 1):
+            first = adapter.snapshot(memory)
         second = adapter.snapshot(memory)
         verdict = next(
             section for section in first.sections if section.key == "wild-ivs"
@@ -952,7 +1102,7 @@ class EmeraldAdapterTests(unittest.TestCase):
         self.assertIn("FNT", snapshot.sections[0].rows[1].text)
         self.assertEqual(
             tuple(section.title for section in snapshot.sections),
-            ("Battle", "Rewards if defeated"),
+            ("Battle", "Rewards if defeated", "Battle EXP multiplier"),
         )
 
     def test_battle_uses_runtime_enemy_team_and_projects_party_rewards(self) -> None:
@@ -1014,6 +1164,161 @@ class EmeraldAdapterTests(unittest.TestCase):
         self.assertIn("%", advice.rows[0].text)
         self.assertEqual(advice.rows[0].chips[0].text, "4X")
 
+    def _held_item_battle(
+        self,
+        *,
+        opponent_item: int = 0,
+        opponent_ability: int = 0,
+        opponent_types: tuple[int, int] = (0, 0),
+        player_item: int = 0,
+        player_moves: tuple[int, ...] = (),
+        battle_flags: int = 0,
+        enemy_party: bytes = b"",
+    ):
+        map_group, map_number = self.adapter.map_ids["MAP_ROUTE101"]
+        battle_mons = bytearray(self._wild_battle_mons())
+        opponent = BATTLE_MON_SIZE
+        battle_mons[opponent + 0x20] = opponent_ability
+        battle_mons[opponent + 0x21 : opponent + 0x23] = bytes(opponent_types)
+        battle_mons[opponent + 0x2E : opponent + 0x30] = opponent_item.to_bytes(
+            2, "little"
+        )
+        battle_mons[0:2] = self.adapter._species_ids["SPECIES_TREECKO"].to_bytes(
+            2, "little"
+        )
+        for index, move_id in enumerate(player_moves):
+            battle_mons[0x0C + index * 2 : 0x0E + index * 2] = move_id.to_bytes(
+                2, "little"
+            )
+            battle_mons[0x24 + index] = 10
+        battle_mons[0x28:0x2A] = (10).to_bytes(2, "little")
+        battle_mons[0x2A] = 5
+        battle_mons[0x2C:0x2E] = (10).to_bytes(2, "little")
+        battle_mons[0x2E:0x30] = player_item.to_bytes(2, "little")
+        snapshot = self.adapter.snapshot(
+            FakeMemory(
+                map_group,
+                map_number,
+                battle_mons=bytes(battle_mons),
+                battle_flags=battle_flags,
+                party=self._party_mon(
+                    "SPECIES_TREECKO", 5, 150, player_moves, held_item=player_item
+                ),
+                enemy_party=enemy_party,
+            )
+        )
+        return next(
+            (
+                section
+                for section in snapshot.sections
+                if section.title == "Held items"
+            ),
+            None,
+        )
+
+    def test_steal_rule_ids_match_the_decomp_knowledge(self) -> None:
+        names = self.adapter._item_names
+        self.assertEqual(names[121], "Orange Mail")
+        self.assertEqual(names[132], "Retro Mail")
+        self.assertEqual(names[175], "Enigma Berry")
+        self.assertEqual(self.adapter._move_info[168]["name"], "Thief")
+        self.assertEqual(self.adapter._move_info[343]["name"], "Covet")
+        self.assertEqual(self.adapter._ability_names[60], "Sticky Hold")
+
+    def test_wild_opponent_item_is_read_live_with_its_roll_table(self) -> None:
+        item = 139
+        section = self._held_item_battle(opponent_item=item)
+
+        self.assertIsNotNone(section)
+        row = section.rows[0]
+        self.assertEqual(row.text, f"Zigzagoon: {self.adapter._item_names[item]}")
+        self.assertEqual(row.chips, ())
+        self.assertIn("Wild roll", row.tooltip)
+        self.assertIn("5%", row.tooltip)
+        self.assertIn("20%", row.tooltip)
+
+    def test_trainer_opponent_item_lists_bench_items_without_a_wild_roll(self) -> None:
+        item = 139
+        bench_item = 202
+        section = self._held_item_battle(
+            opponent_item=item,
+            battle_flags=1 << 3,
+            enemy_party=(
+                self._party_mon("SPECIES_ZIGZAGOON", 4, 100, held_item=item)
+                + self._party_mon("SPECIES_WINGULL", 12, 1000, held_item=bench_item)
+            ),
+        )
+
+        self.assertIsNotNone(section)
+        self.assertEqual(section.rows[0].tooltip, "")
+        self.assertEqual(
+            section.rows[1].text,
+            f"On the bench: Wingull ({self.adapter._item_names[bench_item]})",
+        )
+        self.assertEqual(len(section.rows), 2)
+
+    def test_thief_row_names_the_item_it_can_steal(self) -> None:
+        item = 139
+        section = self._held_item_battle(
+            opponent_item=item, player_moves=(168,)
+        )
+
+        item_name = self.adapter._item_names[item]
+        self.assertEqual(section.rows[0].chips[0].text, "STEAL")
+        self.assertEqual(
+            section.rows[1].text,
+            f"Treecko · Thief → Zigzagoon's {item_name}",
+        )
+        self.assertEqual(section.rows[1].chips[0].text, "STEAL")
+
+    def test_thief_is_blocked_while_the_user_holds_an_item(self) -> None:
+        section = self._held_item_battle(
+            opponent_item=139, player_item=202, player_moves=(168,)
+        )
+
+        self.assertIn("blocked: holds", section.rows[1].text)
+        self.assertEqual(section.rows[1].chips[0].text, "FULL")
+
+    def test_thief_reports_why_an_item_cannot_be_stolen(self) -> None:
+        cases = (
+            ("no item", {}, "no item"),
+            ("sticky hold", {"opponent_item": 139, "opponent_ability": 60}, "Sticky Hold"),
+            ("mail", {"opponent_item": 121}, "Mail"),
+            ("enigma", {"opponent_item": 175}, "Enigma Berry"),
+        )
+        for label, options, reason in cases:
+            with self.subTest(label):
+                section = self._held_item_battle(player_moves=(168,), **options)
+
+                self.assertEqual(
+                    section.rows[-1].text,
+                    f"Treecko · Thief: nothing to steal ({reason})",
+                )
+
+    def test_covet_cannot_steal_from_ghost_types(self) -> None:
+        ghost = 7
+        covet = self._held_item_battle(
+            opponent_item=139, opponent_types=(ghost, ghost), player_moves=(343,)
+        )
+        thief = self._held_item_battle(
+            opponent_item=139, opponent_types=(ghost, ghost), player_moves=(168,)
+        )
+
+        self.assertEqual(
+            covet.rows[-1].text, "Treecko · Covet: nothing to steal (immune)"
+        )
+        self.assertIn("Thief →", thief.rows[-1].text)
+
+    def test_thief_guidance_is_skipped_in_trainer_hill(self) -> None:
+        section = self._held_item_battle(
+            opponent_item=139,
+            player_moves=(168,),
+            battle_flags=(1 << 3) | (1 << 26),
+        )
+
+        self.assertEqual(len(section.rows), 1)
+        self.assertEqual(section.rows[0].chips, ())
+
     def test_stale_battle_globals_do_not_replace_overworld(self) -> None:
         map_group, map_number = self.adapter.map_ids["MAP_ROUTE101"]
         snapshot = self.adapter.snapshot(
@@ -1042,6 +1347,26 @@ class EmeraldAdapterTests(unittest.TestCase):
             if section.title == "RA · Flying Through the Eons"
         )
         self.assertIn("Latios IS ON THIS ROUTE", section.rows[0].text)
+
+    def test_roamer_tracker_reports_location_and_walk_odds_off_route(self) -> None:
+        map_group, map_number = 0, 4  # MAP_FORTREE_CITY has no wild encounters
+        roamer_group, roamer_number = self.adapter.map_ids["MAP_ROUTE119"]
+        latias = self.adapter._species_ids["SPECIES_LATIAS"]
+        snapshot = self.adapter.snapshot(
+            FakeMemory(
+                map_group,
+                map_number,
+                roamer=(latias, 91, roamer_group, roamer_number),
+            )
+        )
+        section = next(s for s in snapshot.sections if s.key == "roamer")
+        self.assertEqual(section.title, "Roamer tracker")
+        texts = [row.text for row in section.rows]
+        self.assertIn("Latias is on Route 119", texts[0])
+        # Entering Route 119 always pushes it off; Route 120 is one of its two hops.
+        self.assertIn("walk into Route 120 (47%)", texts[1])
+        self.assertNotIn("Route 119 ", texts[1].split("walk odds:")[1])
+        self.assertIn("Route 118 47%", texts[2])
 
     def test_relevant_route_achievement_is_explicitly_tracked(self) -> None:
         map_group, map_number = self.adapter.map_ids["MAP_ROUTE103"]
@@ -1127,6 +1452,41 @@ class EmeraldAdapterTests(unittest.TestCase):
             if section.title == "World events unavailable"
         )
         self.assertIn("bad berry data", unavailable.rows[0].text)
+
+    def test_collection_read_failure_is_isolated_from_encounters(self) -> None:
+        class BrokenCollections(FakeMemory):
+            def read_memory(self, address: int, size: int) -> bytes:
+                if (address, size) == (
+                    self.save_block_1 + ITEM_POCKET_OFFSET,
+                    ITEM_POCKET_SIZE,
+                ):
+                    raise ValueError("bad item pocket")
+                return super().read_memory(address, size)
+
+        map_group, map_number = self.adapter.map_ids["MAP_ROUTE101"]
+        snapshot = self.adapter.snapshot(BrokenCollections(map_group, map_number))
+
+        self.assertIn("Land · rate 20", {section.title for section in snapshot.sections})
+        unavailable = next(
+            section
+            for section in snapshot.sections
+            if section.title == "Collections unavailable"
+        )
+        self.assertIn("bad item pocket", unavailable.rows[0].text)
+
+
+class RuntimeFallbackTests(unittest.TestCase):
+    def test_missing_decomp_keeps_prebuilt_knowledge_features_available(self) -> None:
+        adapter = EmeraldAdapter(Path("missing-pokeemerald"))
+        map_group, map_number = adapter.map_ids["MAP_ROUTE101"]
+
+        snapshot = adapter.snapshot(FakeMemory(map_group, map_number))
+
+        self.assertIsNone(snapshot.map_document)
+        self.assertIn(
+            "Land · rate 20",
+            {section.title for section in snapshot.sections},
+        )
 
 
 if __name__ == "__main__":

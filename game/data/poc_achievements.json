@@ -1,0 +1,1500 @@
+{
+ "source": {
+  "game_id": 24186,
+  "title": "Pok\u00e9mon Emerald Version [Subset - Professor Oak Challenge]",
+  "url": "https://retroachievements.org/game/24186"
+ },
+ "achievements": [
+  {
+   "id": 339792,
+   "species": [
+    "SPECIES_TREECKO",
+    "SPECIES_TORCHIC",
+    "SPECIES_MUDKIP"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339793,
+   "species": [
+    "SPECIES_GROVYLE",
+    "SPECIES_COMBUSKEN",
+    "SPECIES_MARSHTOMP"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339794,
+   "species": [
+    "SPECIES_SCEPTILE",
+    "SPECIES_BLAZIKEN",
+    "SPECIES_SWAMPERT"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339795,
+   "species": [
+    "SPECIES_POOCHYENA"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339797,
+   "species": [
+    "SPECIES_MIGHTYENA"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339798,
+   "species": [
+    "SPECIES_ZIGZAGOON"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339799,
+   "species": [
+    "SPECIES_LINOONE"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339800,
+   "species": [
+    "SPECIES_WURMPLE"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339801,
+   "species": [
+    "SPECIES_SILCOON"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339802,
+   "species": [
+    "SPECIES_BEAUTIFLY"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339803,
+   "species": [
+    "SPECIES_CASCOON"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339804,
+   "species": [
+    "SPECIES_DUSTOX"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339805,
+   "species": [
+    "SPECIES_LOTAD"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339806,
+   "species": [
+    "SPECIES_LOMBRE"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339807,
+   "species": [
+    "SPECIES_LUDICOLO"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance and Mind Badges."
+  },
+  {
+   "id": 339808,
+   "species": [
+    "SPECIES_SEEDOT"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339809,
+   "species": [
+    "SPECIES_NUZLEAF"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339810,
+   "species": [
+    "SPECIES_SHIFTRY"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges or after also obtaining the Mind Badge."
+  },
+  {
+   "id": 339811,
+   "species": [
+    "SPECIES_TAILLOW"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339812,
+   "species": [
+    "SPECIES_SWELLOW"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339813,
+   "species": [
+    "SPECIES_WINGULL"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339814,
+   "species": [
+    "SPECIES_PELIPPER"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339815,
+   "species": [
+    "SPECIES_RALTS"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339816,
+   "species": [
+    "SPECIES_KIRLIA"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339817,
+   "species": [
+    "SPECIES_GARDEVOIR"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339818,
+   "species": [
+    "SPECIES_SHROOMISH"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339819,
+   "species": [
+    "SPECIES_BRELOOM"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339820,
+   "species": [
+    "SPECIES_SLAKOTH"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339821,
+   "species": [
+    "SPECIES_VIGOROTH"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339822,
+   "species": [
+    "SPECIES_SLAKING"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339823,
+   "species": [
+    "SPECIES_ABRA"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339824,
+   "species": [
+    "SPECIES_KADABRA"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339825,
+   "species": [
+    "SPECIES_NINCADA"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339826,
+   "species": [
+    "SPECIES_NINJASK"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339827,
+   "species": [
+    "SPECIES_SHEDINJA"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339828,
+   "species": [
+    "SPECIES_WHISMUR"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339829,
+   "species": [
+    "SPECIES_LOUDRED"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339830,
+   "species": [
+    "SPECIES_EXPLOUD"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339831,
+   "species": [
+    "SPECIES_MAKUHITA"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339832,
+   "species": [
+    "SPECIES_HARIYAMA"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339833,
+   "species": [
+    "SPECIES_GOLDEEN"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339834,
+   "species": [
+    "SPECIES_SEAKING"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339835,
+   "species": [
+    "SPECIES_MAGIKARP"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339836,
+   "species": [
+    "SPECIES_GYARADOS"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339837,
+   "species": [
+    "SPECIES_AZURILL"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339838,
+   "species": [
+    "SPECIES_MARILL"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339839,
+   "species": [
+    "SPECIES_AZUMARILL"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339840,
+   "species": [
+    "SPECIES_GEODUDE"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339841,
+   "species": [
+    "SPECIES_GRAVELER"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339842,
+   "species": [
+    "SPECIES_NOSEPASS"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339843,
+   "species": [
+    "SPECIES_SKITTY"
+   ],
+   "rule": "before obtaining the Stone Badge."
+  },
+  {
+   "id": 339844,
+   "species": [
+    "SPECIES_DELCATTY"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339845,
+   "species": [
+    "SPECIES_ZUBAT"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339846,
+   "species": [
+    "SPECIES_GOLBAT"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339847,
+   "species": [
+    "SPECIES_CROBAT"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339848,
+   "species": [
+    "SPECIES_TENTACOOL"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339849,
+   "species": [
+    "SPECIES_TENTACRUEL"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339850,
+   "species": [
+    "SPECIES_SABLEYE"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339851,
+   "species": [
+    "SPECIES_MAWILE"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance, Mind and Rain Badges."
+  },
+  {
+   "id": 339852,
+   "species": [
+    "SPECIES_ARON"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339853,
+   "species": [
+    "SPECIES_LAIRON"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339854,
+   "species": [
+    "SPECIES_AGGRON"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339855,
+   "species": [
+    "SPECIES_MACHOP"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339856,
+   "species": [
+    "SPECIES_MACHOKE"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339857,
+   "species": [
+    "SPECIES_ELECTRIKE"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339858,
+   "species": [
+    "SPECIES_MANECTRIC"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339859,
+   "species": [
+    "SPECIES_PLUSLE"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339860,
+   "species": [
+    "SPECIES_MINUN"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339861,
+   "species": [
+    "SPECIES_MAGNEMITE"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339862,
+   "species": [
+    "SPECIES_MAGNETON"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339863,
+   "species": [
+    "SPECIES_VOLTORB"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339864,
+   "species": [
+    "SPECIES_ELECTRODE"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339865,
+   "species": [
+    "SPECIES_VOLBEAT"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339866,
+   "species": [
+    "SPECIES_ILLUMISE"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339867,
+   "species": [
+    "SPECIES_ODDISH"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339868,
+   "species": [
+    "SPECIES_GLOOM"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339869,
+   "species": [
+    "SPECIES_VILEPLUME"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges or after also obtaining the Mind Badge."
+  },
+  {
+   "id": 339870,
+   "species": [
+    "SPECIES_BELLOSSOM"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339871,
+   "species": [
+    "SPECIES_DODUO"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339872,
+   "species": [
+    "SPECIES_DODRIO"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339873,
+   "species": [
+    "SPECIES_GULPIN"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339874,
+   "species": [
+    "SPECIES_SWALOT"
+   ],
+   "rule": "while holding only the Stone Badge."
+  },
+  {
+   "id": 339875,
+   "species": [
+    "SPECIES_CARVANHA"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339876,
+   "species": [
+    "SPECIES_SHARPEDO"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339877,
+   "species": [
+    "SPECIES_WAILMER"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339878,
+   "species": [
+    "SPECIES_WAILORD"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339879,
+   "species": [
+    "SPECIES_NUMEL"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339880,
+   "species": [
+    "SPECIES_CAMERUPT"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339881,
+   "species": [
+    "SPECIES_SLUGMA"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339882,
+   "species": [
+    "SPECIES_MAGCARGO"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339883,
+   "species": [
+    "SPECIES_TORKOAL"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339884,
+   "species": [
+    "SPECIES_GRIMER"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339885,
+   "species": [
+    "SPECIES_MUK"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339886,
+   "species": [
+    "SPECIES_KOFFING"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339887,
+   "species": [
+    "SPECIES_WEEZING"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339888,
+   "species": [
+    "SPECIES_SPOINK"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339889,
+   "species": [
+    "SPECIES_GRUMPIG"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339890,
+   "species": [
+    "SPECIES_SANDSHREW"
+   ],
+   "rule": "while holding only the Stone, Dynamo and Heat Badges."
+  },
+  {
+   "id": 339891,
+   "species": [
+    "SPECIES_SANDSLASH"
+   ],
+   "rule": "while holding only the Stone, Dynamo and Heat Badges."
+  },
+  {
+   "id": 339892,
+   "species": [
+    "SPECIES_SPINDA"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339893,
+   "species": [
+    "SPECIES_SKARMORY"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339894,
+   "species": [
+    "SPECIES_TRAPINCH"
+   ],
+   "rule": "while holding only the Stone, Dynamo and Heat Badges."
+  },
+  {
+   "id": 339895,
+   "species": [
+    "SPECIES_VIBRAVA"
+   ],
+   "rule": "while holding only the Stone, Dynamo and Heat Badges."
+  },
+  {
+   "id": 339896,
+   "species": [
+    "SPECIES_FLYGON"
+   ],
+   "rule": "while holding only the Stone, Dynamo and Heat Badges."
+  },
+  {
+   "id": 339897,
+   "species": [
+    "SPECIES_CACNEA"
+   ],
+   "rule": "while holding only the Stone, Dynamo and Heat Badges."
+  },
+  {
+   "id": 339898,
+   "species": [
+    "SPECIES_CACTURNE"
+   ],
+   "rule": "while holding only the Stone, Dynamo and Heat Badges."
+  },
+  {
+   "id": 339899,
+   "species": [
+    "SPECIES_SWABLU"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339900,
+   "species": [
+    "SPECIES_ALTARIA"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339901,
+   "species": [
+    "SPECIES_SEVIPER"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339902,
+   "species": [
+    "SPECIES_SOLROCK"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339903,
+   "species": [
+    "SPECIES_BARBOACH"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339904,
+   "species": [
+    "SPECIES_WHISCASH"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339905,
+   "species": [
+    "SPECIES_CORPHISH"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339906,
+   "species": [
+    "SPECIES_CRAWDAUNT"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339907,
+   "species": [
+    "SPECIES_BALTOY"
+   ],
+   "rule": "while holding only the Stone, Dynamo and Heat Badges."
+  },
+  {
+   "id": 339908,
+   "species": [
+    "SPECIES_CLAYDOL"
+   ],
+   "rule": "while holding only the Stone, Dynamo and Heat Badges."
+  },
+  {
+   "id": 339909,
+   "species": [
+    "SPECIES_LILEEP"
+   ],
+   "rule": "while holding only the Stone, Dynamo and Heat Badges or after becoming Champion."
+  },
+  {
+   "id": 339910,
+   "species": [
+    "SPECIES_CRADILY"
+   ],
+   "rule": "while holding only the Stone, Dynamo and Heat Badges or after becoming Champion."
+  },
+  {
+   "id": 339911,
+   "species": [
+    "SPECIES_ANORITH"
+   ],
+   "rule": "while holding only the Stone, Dynamo and Heat Badges or after becoming Champion."
+  },
+  {
+   "id": 339912,
+   "species": [
+    "SPECIES_ARMALDO"
+   ],
+   "rule": "while holding only the Stone, Dynamo and Heat Badges or after becoming Champion."
+  },
+  {
+   "id": 339913,
+   "species": [
+    "SPECIES_IGGLYBUFF"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339914,
+   "species": [
+    "SPECIES_JIGGLYPUFF"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339915,
+   "species": [
+    "SPECIES_FEEBAS"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339916,
+   "species": [
+    "SPECIES_MILOTIC"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339917,
+   "species": [
+    "SPECIES_CASTFORM"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339918,
+   "species": [
+    "SPECIES_STARYU"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339919,
+   "species": [
+    "SPECIES_STARMIE"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance and Mind Badges"
+  },
+  {
+   "id": 339920,
+   "species": [
+    "SPECIES_KECLEON"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339921,
+   "species": [
+    "SPECIES_SHUPPET"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339922,
+   "species": [
+    "SPECIES_BANETTE"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339923,
+   "species": [
+    "SPECIES_DUSKULL"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339924,
+   "species": [
+    "SPECIES_DUSCLOPS"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339925,
+   "species": [
+    "SPECIES_TROPIUS"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339926,
+   "species": [
+    "SPECIES_CHIMECHO"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339927,
+   "species": [
+    "SPECIES_ABSOL"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339928,
+   "species": [
+    "SPECIES_VULPIX"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339929,
+   "species": [
+    "SPECIES_NINETALES"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339930,
+   "species": [
+    "SPECIES_PICHU"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339931,
+   "species": [
+    "SPECIES_PIKACHU"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339932,
+   "species": [
+    "SPECIES_RAICHU"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339933,
+   "species": [
+    "SPECIES_PSYDUCK"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339934,
+   "species": [
+    "SPECIES_GOLDUCK"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339935,
+   "species": [
+    "SPECIES_WYNAUT"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339936,
+   "species": [
+    "SPECIES_WOBBUFFET"
+   ],
+   "rule": "while holding only the Stone and Dynamo Badges."
+  },
+  {
+   "id": 339937,
+   "species": [
+    "SPECIES_NATU"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339938,
+   "species": [
+    "SPECIES_XATU"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339939,
+   "species": [
+    "SPECIES_GIRAFARIG"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339940,
+   "species": [
+    "SPECIES_PHANPY"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339941,
+   "species": [
+    "SPECIES_DONPHAN"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339942,
+   "species": [
+    "SPECIES_PINSIR"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339943,
+   "species": [
+    "SPECIES_HERACROSS"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339944,
+   "species": [
+    "SPECIES_RHYHORN"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339945,
+   "species": [
+    "SPECIES_RHYDON"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339946,
+   "species": [
+    "SPECIES_SNORUNT"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339947,
+   "species": [
+    "SPECIES_GLALIE"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339948,
+   "species": [
+    "SPECIES_SPHEAL"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339949,
+   "species": [
+    "SPECIES_SEALEO"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339950,
+   "species": [
+    "SPECIES_WALREIN"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339951,
+   "species": [
+    "SPECIES_CLAMPERL"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance and Mind Badges."
+  },
+  {
+   "id": 339952,
+   "species": [
+    "SPECIES_RELICANTH"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance and Mind Badges."
+  },
+  {
+   "id": 339953,
+   "species": [
+    "SPECIES_CORSOLA"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339954,
+   "species": [
+    "SPECIES_CHINCHOU"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance and Mind Badges."
+  },
+  {
+   "id": 339955,
+   "species": [
+    "SPECIES_LANTURN"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance and Mind Badges."
+  },
+  {
+   "id": 339956,
+   "species": [
+    "SPECIES_LUVDISC"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339957,
+   "species": [
+    "SPECIES_HORSEA"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339958,
+   "species": [
+    "SPECIES_SEADRA"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle and Balance Badges."
+  },
+  {
+   "id": 339959,
+   "species": [
+    "SPECIES_BAGON"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance, Mind and Rain Badges."
+  },
+  {
+   "id": 339960,
+   "species": [
+    "SPECIES_SHELGON"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance, Mind and Rain Badges."
+  },
+  {
+   "id": 339961,
+   "species": [
+    "SPECIES_SALAMENCE"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance, Mind and Rain Badges."
+  },
+  {
+   "id": 339962,
+   "species": [
+    "SPECIES_BELDUM"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339963,
+   "species": [
+    "SPECIES_METANG"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339964,
+   "species": [
+    "SPECIES_METAGROSS"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339965,
+   "species": [
+    "SPECIES_REGIROCK"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance and Mind Badges."
+  },
+  {
+   "id": 339966,
+   "species": [
+    "SPECIES_REGICE"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance and Mind Badges."
+  },
+  {
+   "id": 339967,
+   "species": [
+    "SPECIES_REGISTEEL"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance and Mind Badges."
+  },
+  {
+   "id": 339968,
+   "species": [
+    "SPECIES_KYOGRE"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339969,
+   "species": [
+    "SPECIES_GROUDON"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339970,
+   "species": [
+    "SPECIES_RAYQUAZA"
+   ],
+   "rule": "while holding only the Stone, Dynamo, Heat, Knuckle, Balance and Mind Badges."
+  },
+  {
+   "id": 339971,
+   "species": [
+    "SPECIES_MEOWTH"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339972,
+   "species": [
+    "SPECIES_PERSIAN"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339973,
+   "species": [
+    "SPECIES_DITTO"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339974,
+   "species": [
+    "SPECIES_HOOTHOOT"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339975,
+   "species": [
+    "SPECIES_NOCTOWL"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339976,
+   "species": [
+    "SPECIES_LEDYBA"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339977,
+   "species": [
+    "SPECIES_LEDIAN"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339978,
+   "species": [
+    "SPECIES_SPINARAK"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339979,
+   "species": [
+    "SPECIES_ARIADOS"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339980,
+   "species": [
+    "SPECIES_MAREEP"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339981,
+   "species": [
+    "SPECIES_FLAAFFY"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339982,
+   "species": [
+    "SPECIES_AMPHAROS"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339983,
+   "species": [
+    "SPECIES_SUDOWOODO"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339984,
+   "species": [
+    "SPECIES_AIPOM"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339985,
+   "species": [
+    "SPECIES_SUNKERN"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339986,
+   "species": [
+    "SPECIES_SUNFLORA"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339987,
+   "species": [
+    "SPECIES_WOOPER"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339988,
+   "species": [
+    "SPECIES_QUAGSIRE"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339989,
+   "species": [
+    "SPECIES_PINECO"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339990,
+   "species": [
+    "SPECIES_FORRETRESS"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339991,
+   "species": [
+    "SPECIES_GLIGAR"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339992,
+   "species": [
+    "SPECIES_SNUBBULL"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339993,
+   "species": [
+    "SPECIES_GRANBULL"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339994,
+   "species": [
+    "SPECIES_SHUCKLE"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339995,
+   "species": [
+    "SPECIES_TEDDIURSA"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339996,
+   "species": [
+    "SPECIES_URSARING"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339997,
+   "species": [
+    "SPECIES_REMORAID"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339998,
+   "species": [
+    "SPECIES_OCTILLERY"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 339999,
+   "species": [
+    "SPECIES_HOUNDOUR"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 340000,
+   "species": [
+    "SPECIES_HOUNDOOM"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 340001,
+   "species": [
+    "SPECIES_STANTLER"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 340002,
+   "species": [
+    "SPECIES_SMEARGLE"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 340003,
+   "species": [
+    "SPECIES_MILTANK"
+   ],
+   "rule": "after becoming Champion."
+  },
+  {
+   "id": 340004,
+   "species": [
+    "SPECIES_LATIAS",
+    "SPECIES_LATIOS"
+   ],
+   "rule": "after becoming Champion."
+  }
+ ]
+}

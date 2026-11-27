@@ -48,16 +48,32 @@ def load_map_catalog(
 
 
 def main(argv: list[str]) -> int:
-    root = (
-        Path(argv[0])
-        if argv
-        else Path(__file__).resolve().parents[1] / "decomp_reference" / "pokeemerald"
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Generate pinned Pokemon Emerald map data")
+    parser.add_argument(
+        "decomp_root",
+        nargs="?",
+        type=Path,
+        default=Path(__file__).resolve().parents[1] / "decomp_reference" / "pokeemerald",
     )
-    output = Path(argv[1]) if len(argv) > 1 else DEFAULT_OUTPUT
-    written = write_map_data(root, output)
-    size = written.stat().st_size
+    parser.add_argument("output", nargs="?", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args(argv)
+    if args.check:
+        expected = json.dumps(
+            build_map_data(args.decomp_root), separators=(",", ":")
+        )
+        if not args.output.is_file() or args.output.read_text(encoding="utf-8") != expected:
+            print(f"Generated map data is stale: {args.output}", file=sys.stderr)
+            return 1
+        size = len(expected.encode("utf-8"))
+        output = args.output
+    else:
+        output = write_map_data(args.decomp_root, args.output)
+        size = output.stat().st_size
     print(f"schema {MAP_SCHEMA_VERSION} revision {SOURCE_REVISION[:12]}")
-    print(f"wrote {written} ({size // 1024} KB)")
+    print(f"{'verified' if args.check else 'wrote'} {output} ({size // 1024} KB)")
     return 0
 
 

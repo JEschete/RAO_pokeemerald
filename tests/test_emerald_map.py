@@ -8,6 +8,7 @@ from PIL import Image
 from game.mapdata import (
     KIND_BERRY,
     KIND_HIDDEN,
+    KIND_HIDDEN_POKEMON,
     KIND_ITEM,
     KIND_REMATCH,
     KIND_TRAINER,
@@ -232,8 +233,90 @@ class CatalogTests(unittest.TestCase):
     def test_route119_carries_every_static_marker_kind(self) -> None:
         kinds = {marker.kind for marker in self.catalog.entry(0, 34).markers}
         self.assertEqual(
-            kinds, {KIND_TRAINER, KIND_REMATCH, KIND_ITEM, KIND_HIDDEN, KIND_BERRY}
+            kinds,
+            {
+                KIND_TRAINER,
+                KIND_REMATCH,
+                KIND_ITEM,
+                KIND_HIDDEN,
+                KIND_BERRY,
+                KIND_HIDDEN_POKEMON,
+            },
         )
+
+    def test_only_invisible_kecleon_become_hidden_pokemon_markers(self) -> None:
+        hidden = {
+            entry.name: sorted((marker.x, marker.y) for marker in entry.markers
+                               if marker.kind == KIND_HIDDEN_POKEMON
+                               and entry.name in {"Route119", "Route120", "FortreeCity"})
+            for entry in self.catalog.entries
+            if entry.name in {"Route119", "Route120", "FortreeCity"}
+        }
+        # The bridge shadow, Route 117's visible Kecleon and invisible
+        # cutscene NPCs are not Pokemon to find.
+        self.assertEqual(
+            hidden,
+            {
+                "Route119": [(25, 15), (31, 6)],
+                "Route120": [(4, 77), (7, 51), (12, 16), (19, 48), (20, 11), (27, 2)],
+                "FortreeCity": [(25, 8)],
+            },
+        )
+        markers = [
+            marker
+            for entry in self.catalog.entries
+            for marker in entry.markers
+            if marker.kind == KIND_HIDDEN_POKEMON
+        ]
+        self.assertTrue(all(marker.flag is not None for marker in markers))
+        fortree = next(
+            marker
+            for entry in self.catalog.entries
+            if entry.name == "FortreeCity"
+            for marker in entry.markers
+            if marker.kind == KIND_HIDDEN_POKEMON
+        )
+        self.assertIn("can't be caught", fortree.detail)
+
+    def test_fake_item_balls_are_marked_as_disguised_pokemon(self) -> None:
+        expected = {
+            "AquaHideout_B1F": {
+                (16, 9): ("Hidden Electrode", "wild Lv 30 battle"),
+                (16, 10): ("Hidden Electrode", "wild Lv 30 battle"),
+            },
+            "NewMauville_Inside": {
+                (25, 18): ("Hidden Voltorb", "wild Lv 25 battle"),
+                (6, 11): ("Hidden Voltorb", "wild Lv 25 battle"),
+                (13, 10): ("Hidden Voltorb", "wild Lv 25 battle"),
+            },
+        }
+        for map_name, locations in expected.items():
+            entry = next(item for item in self.catalog.entries if item.name == map_name)
+            markers = {
+                (marker.x, marker.y): marker
+                for marker in entry.markers
+                if marker.kind == KIND_HIDDEN_POKEMON
+            }
+            self.assertEqual(set(markers), set(locations))
+            for position, (title, detail) in locations.items():
+                self.assertEqual(markers[position].title, title)
+                self.assertIn(detail, markers[position].detail)
+                self.assertIsNotNone(markers[position].flag)
+
+    def test_sudowoodo_marker_tracks_its_defeated_flag(self) -> None:
+        entry = next(
+            item
+            for item in self.catalog.entries
+            if item.name == "BattleFrontier_OutsideEast"
+        )
+        markers = [m for m in entry.markers if m.kind == KIND_HIDDEN_POKEMON]
+        self.assertEqual(len(markers), 1)
+        sudowoodo = markers[0]
+        self.assertEqual((sudowoodo.x, sudowoodo.y), (54, 62))
+        self.assertEqual(sudowoodo.title, "Hidden Sudowoodo")
+        self.assertIn("Wailmer Pail", sudowoodo.detail)
+        # The hide flag (0x34A) is cleared on every visit until it is beaten.
+        self.assertEqual(sudowoodo.flag, 0x1C6)
 
     def test_trainer_flag_is_offset_from_the_trainer_id(self) -> None:
         greg = next(
@@ -320,6 +403,29 @@ class OverlayBuilderTests(unittest.TestCase):
         greg = next(point for point in waypoints if point.title == "Greg")
         self.assertFalse(greg.completed)
         self.assertIn("Not yet battled", greg.detail)
+
+    def test_hidden_pokemon_is_gone_once_its_hide_flag_is_set(self) -> None:
+        kecleon = next(
+            marker
+            for marker in self.catalog.entry(0, 34).markers
+            if marker.kind == KIND_HIDDEN_POKEMON
+        )
+        builder = EmeraldOverlayBuilder(self.catalog)
+
+        def waypoint(flags: bytes):
+            return next(
+                point
+                for point in self.route119(builder.overlays(flags))
+                if (point.x, point.y) == (kecleon.x, kecleon.y)
+                and point.kind == KIND_HIDDEN_POKEMON
+            )
+
+        hiding = waypoint(self.flags())
+        gone = waypoint(self.flags(kecleon.flag))
+        self.assertFalse(hiding.completed)
+        self.assertIn("Still hiding", hiding.detail)
+        self.assertTrue(gone.completed)
+        self.assertIn("Gone", gone.detail)
 
     def test_identical_flags_reuse_the_cached_overlays(self) -> None:
         builder = EmeraldOverlayBuilder(self.catalog)
@@ -462,6 +568,7 @@ class WorldMapTests(unittest.TestCase):
             (
                 MapMarker(1, 1, KIND_ITEM, "item", "Potion", "", 10),
                 MapMarker(2, 2, KIND_TRAINER, "person", "Rival", "", 11),
+                MapMarker(3, 3, KIND_HIDDEN_POKEMON, "search", "Kecleon", "", 12),
             ),
             "MAP_TYPE_ROUTE",
             "MAPSEC_LITTLEROOT_TOWN",
@@ -480,6 +587,7 @@ class WorldMapTests(unittest.TestCase):
         )
         self.assertEqual(len(points), 1)
         self.assertIn("1 item left to collect", points[0].detail)
+        self.assertIn("1 invisible Pokémon still hiding", points[0].detail)
         self.assertNotIn("trainer", points[0].detail)
         self.assertFalse(points[0].completed)
 
@@ -613,6 +721,199 @@ class RegionMapRenderTests(unittest.TestCase):
                     image.size,
                     (REGION_COLS * REGION_TILE * 2, REGION_ROWS * REGION_TILE * 2),
                 )
+
+
+class CatchableMapIconTests(unittest.TestCase):
+    """Species icons drawn on the Hoenn region map."""
+
+    def setUp(self) -> None:
+        from game.worldmap import RegionSection
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        self.sections = {
+            "MAPSEC_ROUTE_101": RegionSection(
+                "MAPSEC_ROUTE_101", "Route 101", 4, 11, 1, 2
+            ),
+            "MAPSEC_ROUTE_102": RegionSection(
+                "MAPSEC_ROUTE_102", "Route 102", 2, 11, 1, 1
+            ),
+        }
+        self.positions = {"MAPSEC_ROUTE_101": (5, 14), "MAPSEC_ROUTE_102": (3, 13)}
+        self.cells = {
+            "MAPSEC_ROUTE_101": ((5, 13), (5, 14), (5, 15)),
+            "MAPSEC_ROUTE_102": ((3, 13),),
+        }
+        self.locations = {"MAP_ROUTE101": "MAPSEC_ROUTE_101", "MAP_ROUTE102": "MAPSEC_ROUTE_102"}
+
+    def icon(self, species: str) -> str:
+        path = self.directory / f"{species}.png"
+        Image.new("RGBA", (20, 20)).save(path)
+        return str(path)
+
+    def catchable(
+        self,
+        species: str,
+        location: str = "MAP_ROUTE101",
+        last_stage: int = 0,
+        how: str = "Land",
+    ):
+        from game.poc import AcquisitionSource, Catchable
+
+        return Catchable(
+            AcquisitionSource(species, 0, how, location), last_stage, how
+        )
+
+    def build(self, catchables, icon_for=None):
+        from game.worldmap import catchable_waypoints
+
+        return catchable_waypoints(
+            catchables,
+            self.locations,
+            self.sections,
+            self.positions,
+            self.cells,
+            icon_for or self.icon,
+        )
+
+    def test_icons_spread_over_the_cells_a_section_owns(self) -> None:
+        points = self.build(
+            [
+                self.catchable("SPECIES_ZIGZAGOON"),
+                self.catchable("SPECIES_WURMPLE"),
+                self.catchable("SPECIES_POOCHYENA"),
+            ]
+        )
+
+        self.assertEqual(
+            [(p.title, p.x, p.y) for p in points],
+            [
+                ("Zigzagoon", 5.0, 14.0),
+                ("Wurmple", 5.0, 13.0),
+                ("Poochyena", 5.0, 15.0),
+            ],
+        )
+        self.assertTrue(all(p.kind == "catchables" and p.image_path for p in points))
+
+    def test_a_single_cell_section_shows_two_icons_side_by_side(self) -> None:
+        points = self.build(
+            [
+                self.catchable("SPECIES_MARILL", "MAP_ROUTE102"),
+                self.catchable("SPECIES_AZURILL", "MAP_ROUTE102"),
+                self.catchable("SPECIES_ABRA", "MAP_ROUTE102"),
+            ]
+        )
+
+        self.assertEqual([(p.x, p.y) for p in points], [(2.72, 13.0), (3.28, 13.0)])
+
+    def test_icons_are_capped_per_section_and_the_tooltip_names_the_rest(self) -> None:
+        species = [f"SPECIES_{name}" for name in ("ABRA", "KADABRA", "MARILL", "AZUMARILL", "WURMPLE")]
+        self.cells["MAPSEC_ROUTE_101"] = tuple((5, row) for row in range(12, 17))
+        points = self.build([self.catchable(name, last_stage=1) for name in species])
+
+        self.assertEqual(len(points), 4)
+        self.assertIn("Also here: Kadabra, Marill, Azumarill, Wurmple", points[0].detail)
+        self.assertIn("Wurmple", points[3].detail)
+
+    def test_tooltip_gives_method_place_and_deadline(self) -> None:
+        points = self.build(
+            [
+                self.catchable("SPECIES_ZIGZAGOON", last_stage=0),
+                self.catchable("SPECIES_ZIGZAGOON", "MAP_ROUTE102", last_stage=0),
+            ]
+        )
+
+        route101 = next(p for p in points if p.y != 13.0)
+        self.assertEqual(
+            route101.detail.splitlines()[:2],
+            ["Route 101", "Land · Route101 · closes when you beat Roxanne"],
+        )
+
+    def test_species_without_an_icon_file_or_a_mapped_place_are_skipped(self) -> None:
+        points = self.build(
+            [
+                self.catchable("SPECIES_ABRA"),
+                self.catchable("SPECIES_MARILL"),
+                self.catchable("SPECIES_ZUBAT", "MAP_GRANITE_CAVE_1F"),
+            ],
+            icon_for=lambda species: "" if species == "SPECIES_ABRA" else self.icon(species),
+        )
+
+        self.assertEqual([p.title for p in points], ["Marill"])
+        self.assertEqual(self.build([self.catchable("SPECIES_ABRA")], lambda _: "missing.png"), ())
+
+    def test_sections_come_from_both_map_names_and_ids_with_dive_fallbacks(self) -> None:
+        from game.worldmap import location_sections
+
+        def entry(map_id: str, name: str, section: str) -> EmeraldMapEntry:
+            return EmeraldMapEntry(map_id, name, 0, 0, "L", (), "", section)
+
+        found = location_sections(
+            [
+                entry("MAP_ROUTE101", "Route101", "MAPSEC_ROUTE_101"),
+                entry("MAP_ABANDONED_SHIP_ROOMS", "AbandonedShip_Rooms", "MAPSEC_ABANDONED_SHIP"),
+                entry("MAP_UNDERWATER_ROUTE102", "Underwater_Route102", "MAPSEC_UNDERWATER_102"),
+                entry("MAP_NOWHERE", "Nowhere", "MAPSEC_DYNAMIC"),
+                entry("MAP_UNSET", "Unset", ""),
+            ],
+            {"MAPSEC_ABANDONED_SHIP": "MAPSEC_ROUTE_102"},
+            self.positions,
+        )
+
+        self.assertEqual(found["Route101"], found["MAP_ROUTE101"])
+        self.assertEqual(found["Route101"], "MAPSEC_ROUTE_101")
+        self.assertEqual(found["MAP_ABANDONED_SHIP_ROOMS"], "MAPSEC_ROUTE_102")
+        self.assertEqual(found["Underwater_Route102"], "MAPSEC_ROUTE_102")
+        self.assertNotIn("MAP_NOWHERE", found)
+        self.assertNotIn("MAP_UNSET", found)
+
+    def test_cells_include_the_region_origin_offset(self) -> None:
+        from game.worldmap import (
+            LAYOUT_COLS,
+            LAYOUT_ROWS,
+            REGION_ORIGIN_X,
+            REGION_ORIGIN_Y,
+            section_cells,
+        )
+
+        row = ["MAPSEC_NONE"] * LAYOUT_COLS
+        row[3] = row[4] = "MAPSEC_ROUTE_101"
+        layout = (tuple(row),) + (tuple(["MAPSEC_NONE"] * LAYOUT_COLS),) * (LAYOUT_ROWS - 1)
+
+        self.assertEqual(
+            section_cells(layout),
+            {
+                "MAPSEC_ROUTE_101": (
+                    (3 + REGION_ORIGIN_X, REGION_ORIGIN_Y),
+                    (4 + REGION_ORIGIN_X, REGION_ORIGIN_Y),
+                )
+            },
+        )
+
+
+@requires_pokeemerald
+class RealCatchableMapTests(unittest.TestCase):
+    def test_every_resolved_location_lands_on_a_drawn_section(self) -> None:
+        from game.worldmap import (
+            load_region_sections,
+            location_sections,
+            parse_region_layout,
+            section_cells,
+            section_positions,
+        )
+
+        layout = parse_region_layout(POKEEMERALD_ROOT)
+        positions = section_positions(layout, load_region_sections(POKEEMERALD_ROOT))
+        catalog = EmeraldMapCatalog(POKEEMERALD_ROOT)
+        found = location_sections(catalog.entries, catalog.section_parents, positions)
+        cells = section_cells(layout)
+
+        self.assertEqual(found["MAP_ROUTE101"], "MAPSEC_ROUTE_101")
+        self.assertEqual(found["Route101"], "MAPSEC_ROUTE_101")
+        self.assertEqual(found["MAP_UNDERWATER_ROUTE124"], "MAPSEC_ROUTE_124")
+        self.assertTrue(set(found.values()) <= set(positions))
+        self.assertTrue(all(positions[s] in cells[s] for s in positions))
 
 
 if __name__ == "__main__":

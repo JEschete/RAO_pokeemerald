@@ -247,6 +247,41 @@ def test_real_route_and_hoenn_maps_render_through_qt(
     assert hoenn_layer.image_path.parent == route_layer.image_path.parent
 
 
+def test_hoenn_map_shows_catchable_species_icons_that_follow_registration(
+    qtbot,
+    tmp_path: Path,
+) -> None:
+    adapter = _loaded_adapter(tmp_path)
+    route101 = adapter.map_ids["MAP_ROUTE101"]
+
+    def hoenn_icons(**memory_options):
+        snapshot = adapter.snapshot(FakeMemory(*route101, **memory_options))
+        overlay = next(o for o in snapshot.map_overlays if o.layer_key == "hoenn")
+        return snapshot, tuple(
+            w for w in overlay.waypoints if w.kind == "catchables"
+        )
+
+    snapshot, icons = hoenn_icons()
+    names = {waypoint.title for waypoint in icons}
+
+    assert icons
+    assert "Zigzagoon" in names
+    assert "Zubat" not in names
+    assert all(w.image_path is not None and w.image_path.is_file() for w in icons)
+
+    _, after = hoenn_icons(caught=(263,))
+    assert "Zigzagoon" not in {waypoint.title for waypoint in after}
+
+    view = QtMapView(snapshot.map_document)
+    qtbot.addWidget(view)
+    view.show()
+    view.update_map(snapshot.map_position, snapshot.map_overlays)
+    assert view.set_layer("hoenn")
+    assert "catchables" in view.available_overlay_kinds
+    view.set_overlay_visible("catchables", True)
+    assert {w.kind for w in view.visible_waypoints()} >= {"catchables"}
+
+
 def test_representative_map_families_switch_and_render_in_one_qt_view(
     qtbot,
     tmp_path: Path,

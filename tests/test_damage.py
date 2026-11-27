@@ -67,6 +67,26 @@ class DamageTests(unittest.TestCase):
             (0, 0),
         )
 
+    def test_defensive_multipliers_follow_game_type_table_order(self) -> None:
+        fire = 10
+        grass = 12
+        type_chart = ((fire, TYPE_WATER, 5), (fire, grass, 20))
+        multipliers = type_multipliers(type_chart, fire, (grass, TYPE_WATER))
+
+        self.assertEqual(multipliers, (5, 20))
+        self.assertEqual(
+            damage_range(
+                level=1,
+                power=1,
+                move_type=fire,
+                attacker_types=(),
+                attack_stat=1,
+                defense_stat=100,
+                multipliers=multipliers,
+            ),
+            (1, 2),
+        )
+
     def test_burn_halves_physical_but_not_special(self) -> None:
         physical_burned = damage_range(
             level=20, power=60, move_type=TYPE_NORMAL,

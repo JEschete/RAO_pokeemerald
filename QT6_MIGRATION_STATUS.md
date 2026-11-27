@@ -32,8 +32,9 @@ state.
   covered, including runtime opponent rosters, catch odds, reward projection,
   stat-stage damage advice, switch participation, and IV comparisons. Wild IV
   verdicts include checksum-valid Pokémon from all 14 live PC boxes and identify
-  the winning party or box slot; storage is read once per encounter and degrades
-  to a labeled party-only comparison when unavailable.
+  the winning party or box slot. Box data is scanned one box per battle snapshot
+  to avoid a large first-refresh stall; unavailable storage degrades to a labeled
+  party-only comparison.
 - Every Battle Frontier facility ID is decoded and tested; Factory rental/swap
   and Pyramid state remain covered by their focused suites.
 - Hunt outcomes and lifetime reload, journal JSONL/Markdown reload, Pickup
@@ -53,7 +54,7 @@ state.
   training observations, contests, daycare, RTC/berries, Match Call, legendary
   tracking, Frontier, collections, session journal, and account progress remain
   represented through the shared contracts.
-- The complete plugin suite passes with 171 tests, 61 subtests, no warnings,
+- The complete plugin suite passes with 183 tests, 70 subtests, no warnings,
   and no skips.
 - `tools/generate_knowledge.py --check` passes against the pinned decomp.
 
