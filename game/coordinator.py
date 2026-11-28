@@ -22,16 +22,20 @@ from retroarch_overlay.models import (
 from retroarch_overlay.retroarch import RetroArchError
 
 from .battle_view import BattleSnapshotBuilder
+from .assists import AssistController
+from .checklists import ChecklistBuilder
 from .contest import POKEBLOCKS_SIZE, decode_pokeblocks
 from .daycare import DaycareDashboard
 from .exp_multiplier import EXP_RATES, ExpMultiplierController
 from .factory import FactoryAdvisor
 from .frontier import BattleFrontierDashboard
+from .frontier_edge import FrontierEdge
 from .helditems import HeldItemScout
 from .hunt import HuntTracker
 from .icons import SpeciesIconCache
 from .journal import EventDetector, SessionJournal
 from .knowledge import EmeraldKnowledge
+from .ledger import ProgressLedger
 from .matchcall import MatchCallDashboard
 from .pickup import PickupWatcher
 from .repel import repel_section
@@ -52,10 +56,14 @@ from .manifest import RA_GAME_ID, RA_HASHES
 from .memory import (
     EWRAM_END,
     EWRAM_START,
+    FLAGS_OFFSET,
+    FLAGS_SIZE,
     PARTY_SIZE,
     PLAYER_PARTY_ADDRESS,
     PLAYER_PARTY_COUNT_ADDRESS,
     POKEMON_SIZE,
+    REMATCHES_OFFSET,
+    REMATCHES_SIZE,
     ROM_GAME_CODE_ADDRESS,
     SAVE_BLOCK_1_POINTER,
     SAVE_BLOCK_2_POINTER,
@@ -100,10 +108,6 @@ PLAYER_POS_OFFSET = 0x00
 FEEBAS_MAP_NAME = "Route119"
 POKEDEX_OWNED_OFFSET = 0x28
 DEX_FLAG_BYTES = 52
-FLAGS_OFFSET = 0x1270
-FLAGS_SIZE = 0x160
-REMATCHES_OFFSET = 0x9CA
-REMATCHES_SIZE = 100
 POKEBLOCKS_OFFSET = 0x848
 
 
@@ -170,6 +174,7 @@ class EmeraldAdapter:
         self._battle_tracker = BattleParticipationTracker()
         self._hunt_tracker = HuntTracker(state_directory)
         self._journal = SessionJournal(state_directory)
+        self._ledger = ProgressLedger(state_directory)
         self._training_cache_path: Path | None = None
         self._player_trainer_id = 0
         self._current_party: tuple[PokemonState, ...] = ()
@@ -370,7 +375,39 @@ class EmeraldAdapter:
             self._species_by_id, self._species_info, self._flag_ids
         )
         self._frontier_dashboard = BattleFrontierDashboard(
-            self._flag_ids, variable_ids, self._factory_advisor
+            self._flag_ids,
+            variable_ids,
+            self._factory_advisor,
+            FrontierEdge(
+                knowledge["frontier_brains"],
+                self._move_info,
+                self._item_names,
+                self._species_info,
+                self._ability_names,
+                type_chart_rows,
+                lambda constant: _display_constant(constant, "SPECIES_"),
+            ),
+        )
+        self._checklists = ChecklistBuilder(
+            knowledge["decorations"],
+            self._flag_ids,
+            self._item_names,
+            lambda species_id: _display_constant(
+                self._species_by_id.get(species_id, f"SPECIES_{species_id}"),
+                "SPECIES_",
+            ),
+            self._ledger,
+            self._defer_effect,
+        )
+        self._assists = AssistController.from_knowledge(
+            knowledge,
+            frozenset(
+                location
+                for location, constant in self._map_constants_by_id.items()
+                if constant.startswith("BattlePyramidSquare")
+                or constant == "BattleFrontier_BattlePyramidFloor"
+            ),
+            state_directory,
         )
         self._scott_dashboard = ScottDashboard(self._flag_ids, variable_ids)
         self._roamer_tracker = RoamerTracker(
@@ -405,6 +442,7 @@ class EmeraldAdapter:
 
     def capture(self, memory: MemoryReader) -> None:
         self._exp_multiplier.capture(memory)
+        self._assists.capture(memory)
 
     def reset_session(self) -> None:
         self._world_cache_key = ()
@@ -412,9 +450,11 @@ class EmeraldAdapter:
         self._battle_tracker.end()
         self._battle_builder.reset_session()
         self._exp_multiplier.reset_runtime()
+        self._assists.reset_session()
         self._training_tracker.reset_session()
         self._hunt_tracker.reset_session()
         self._journal.reset_session()
+        self._ledger.reset_session()
         self._event_detector.reset_session()
         self._pickup_watcher.reset_session()
         self._training_cache_path = None
@@ -526,6 +566,7 @@ class EmeraldAdapter:
         self._training_tracker.select_playthrough(self._player_trainer_id)
         self._hunt_tracker.select_playthrough(self._player_trainer_id)
         self._journal.select_playthrough(self._player_trainer_id)
+        self._ledger.select_playthrough(self._player_trainer_id)
         self._training_cache_path = self._training_tracker.path
 
     def _snapshot(
@@ -653,6 +694,31 @@ class EmeraldAdapter:
             section = self._safe_optional_section(title, section_key, builder)
             if section is not None:
                 sections.append(section)
+        sections.extend(
+            self._safe_optional_sections(
+                "Checklists",
+                "checklists",
+                lambda: self._checklists.sections(
+                    memory,
+                    save_block_1,
+                    save_block_2,
+                    event_flags,
+                    self._current_party,
+                    self._account_progress.unlocked_ids
+                    if self._account_progress
+                    else frozenset(),
+                ),
+            )
+        )
+        sections.extend(
+            self._safe_optional_sections(
+                "Assists",
+                "assists",
+                lambda: self._assists.sections(
+                    memory, save_block_1, save_block_2, event_flags, rematches
+                ),
+            )
+        )
         sections.append(self._exp_multiplier_section())
         sections.extend(
             self._safe_optional_sections(
@@ -968,6 +1034,7 @@ class EmeraldAdapter:
                     save_block_1,
                     save_block_2,
                     event_flags,
+                    self._current_party,
                 ),
             ),
         )

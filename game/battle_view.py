@@ -401,7 +401,7 @@ class BattleSnapshotBuilder:
     ) -> tuple[PanelSection, ...]:
         quantities = self._ball_quantities(memory, save_block_1, save_block_2)
         sections = []
-        for opponent_index, opponent in enumerate(opponents):
+        for opponent in opponents:
             catch_rate = self._catch_rates.get(opponent.species)
             if catch_rate is None or not opponent.hp:
                 continue
@@ -497,7 +497,7 @@ class BattleSnapshotBuilder:
                     priority=6,
                     role="urgent",
                     compact_rows=(rows[1],),
-                    key=f"catch-chances-{opponent_index}",
+                    key="catch-chances",
                 )
             )
         return tuple(sections)

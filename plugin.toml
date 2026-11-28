@@ -8,7 +8,28 @@ license = "MIT"
 ra_game_id = 668
 
 [match]
-cores = ["game_boy_advance", "mgba"]
+cores = [
+    "beetle_gba",
+    "game_boy_advance",
+    "gba",
+    "gpsp",
+    "mednafen_gba",
+    "meteor",
+    "mgba",
+    "nintendo_game_boy_advance_beetle_gba",
+    "nintendo_game_boy_advance_gpsp",
+    "nintendo_game_boy_advance_meteor",
+    "nintendo_game_boy_advance_mgba",
+    "nintendo_game_boy_advance_tempgba",
+    "nintendo_game_boy_advance_vba_m",
+    "nintendo_game_boy_advance_vba_next",
+    "nintendo_game_boy_gba_nds_skyemu",
+    "skyemu",
+    "tempgba",
+    "vba_m",
+    "vba_next",
+    "vbam",
+]
 content_hints = ["emerald"]
 hashes = [
     "054b20eed28e84b0102062a89ae7ebb1",

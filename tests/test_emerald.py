@@ -61,8 +61,21 @@ from game.rtc_events import (
     VARS_START,
 )
 from game.daycare import DAYCARE_OFFSET, DAYCARE_SIZE
+from game.checklists import (
+    APPRENTICE_COUNT,
+    APPRENTICE_SIZE,
+    APPRENTICES_OFFSET,
+    CONTEST_WINNER_COUNT,
+    CONTEST_WINNER_SIZE,
+    CONTEST_WINNERS_OFFSET,
+    FRONTIER_STREAKS_OFFSET,
+    FRONTIER_TENT_PRIZES_OFFSET,
+    ROOM_DECORATIONS_OFFSET,
+    TRAINER_HILL_TIMES_OFFSET,
+)
 from game.frontier import FRONTIER_OFFSET, FRONTIER_SIZE
 from game.memory import SnapshotMemoryReader
+from game.overworld import KEY_ITEM_POCKET_OFFSET, KEY_ITEM_POCKET_SIZE
 from game.achievements import ACHIEVEMENT_TITLES
 from game.battle_view import BATTLE_TYPE_BATTLE_TOWER, BATTLE_TYPE_SAFARI
 from retroarch_overlay.core.retroachievements import RAProgress
@@ -168,9 +181,14 @@ class FakeMemory:
         self.roamer = bytearray(ROAMER_SIZE)
         self.roamer_location = bytes(2)
         self.items = bytes(ITEM_POCKET_SIZE)
+        self.key_items = bytes(KEY_ITEM_POCKET_SIZE)
         self.berries = bytes(BERRY_POCKET_SIZE)
         self.decorations = bytes(DECORATION_INVENTORY_SIZE)
         self.placed_decorations = bytes(SECRET_BASE_DECORATIONS_SIZE)
+        self.room_decorations = bytes(24)
+        self.contest_winners = bytes(CONTEST_WINNER_COUNT * CONTEST_WINNER_SIZE)
+        self.trainer_hill = bytes(16)
+        self.apprentices = bytes(APPRENTICE_COUNT * APPRENTICE_SIZE)
         if roamer is not None:
             species_id, hp, roamer_group, roamer_number = roamer
             self.roamer[0x08:0x0A] = species_id.to_bytes(2, "little")
@@ -246,6 +264,8 @@ class FakeMemory:
             return bytes(6) + self.roamer_location
         if (address, size) == (self.save_block_1 + ITEM_POCKET_OFFSET, ITEM_POCKET_SIZE):
             return self.items
+        if (address, size) == (self.save_block_1 + KEY_ITEM_POCKET_OFFSET, KEY_ITEM_POCKET_SIZE):
+            return self.key_items
         if (address, size) == (self.save_block_1 + BERRY_POCKET_OFFSET, BERRY_POCKET_SIZE):
             return self.berries
         if (address, size) == (self.save_block_1 + BERRY_TREES_OFFSET, BERRY_TREES_SIZE):
@@ -278,6 +298,34 @@ class FakeMemory:
             return self.decorations
         if (address, size) == (self.save_block_1 + SECRET_BASE_DECORATIONS_OFFSET, SECRET_BASE_DECORATIONS_SIZE):
             return self.placed_decorations
+        if (address, size) == (
+            self.save_block_1 + ROOM_DECORATIONS_OFFSET,
+            DECORATION_INVENTORY_OFFSET
+            + DECORATION_INVENTORY_SIZE
+            - ROOM_DECORATIONS_OFFSET,
+        ):
+            return self.room_decorations + self.decorations
+        if (address, size) == (
+            self.save_block_1 + CONTEST_WINNERS_OFFSET,
+            CONTEST_WINNER_COUNT * CONTEST_WINNER_SIZE,
+        ):
+            return self.contest_winners
+        if (address, size) == (self.save_block_1 + TRAINER_HILL_TIMES_OFFSET, 16):
+            return self.trainer_hill
+        if (address, size) == (
+            self.save_block_2 + APPRENTICES_OFFSET,
+            APPRENTICE_COUNT * APPRENTICE_SIZE,
+        ):
+            return self.apprentices
+        for offset, length in (
+            (FRONTIER_STREAKS_OFFSET, 12),
+            (FRONTIER_TENT_PRIZES_OFFSET, 6),
+        ):
+            if (address, size) == (
+                self.save_block_2 + FRONTIER_OFFSET + offset,
+                length,
+            ):
+                return self.frontier[offset : offset + length]
         if (address, size) == (self.save_block_1 + DEWFORD_TREND_SEED_OFFSET, 2):
             return self.feebas_seed.to_bytes(2, "little")
         if (address, size) == (PLAYER_POSITION_ADDRESS, 9) and self.feebas_position is not None:
@@ -539,6 +587,19 @@ class EmeraldAdapterTests(unittest.TestCase):
             if section.key == "battle-exp-multiplier"
         )
         self.assertEqual(updated_section.rows[0].text, "Current rate · 10×")
+
+    def test_assist_sections_are_listed_and_their_buttons_toggle(self) -> None:
+        snapshot = self.adapter.snapshot(FakeMemory(1, 2))
+        sections = {section.key: section for section in snapshot.sections}
+
+        self.assertIn("frontier-assists", sections)
+        self.assertIn("field-assists", sections)
+        sections["frontier-assists"].actions[0].command()
+        updated = self.adapter.snapshot(FakeMemory(1, 2))
+        frontier = next(
+            section for section in updated.sections if section.key == "frontier-assists"
+        )
+        self.assertEqual(frontier.actions[0].label, "Streak keeper off")
 
     def test_poc_details_change_with_current_route(self) -> None:
         route_101 = self.adapter.snapshot(

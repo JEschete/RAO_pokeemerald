@@ -14,7 +14,7 @@ If the repository was cloned without submodules:
 git submodule update --init --recursive
 ```
 
-The plugin reads game state through RetroArch's read-only network command interface. It does not include a Pokemon Emerald ROM. The pinned `pret/pokeemerald` checkout under `decomp_reference/pokeemerald` supplies structural data used by the adapter. The optional Windows battle EXP multiplier uses the local RetroArch process memory to change the current reward; it does not edit the ROM or use RetroArch's memory-write command.
+The plugin reads game state through RetroArch's read-only network command interface. It does not include a Pokemon Emerald ROM. The pinned `pret/pokeemerald` checkout under `decomp_reference/pokeemerald` supplies structural data used by the adapter. The optional Windows battle EXP multiplier and the opt-in assists (see "Assists") use the local RetroArch process memory to change game state; they do not edit the ROM or use RetroArch's memory-write command. Nothing is written unless you press an assist button.
 
 ## Features
 
@@ -67,6 +67,21 @@ The main rail is divided into Area, Party, and Goals views. Urgent battle, missa
 - A region-wide Match Call dashboard listing every ready rematch and where it is.
 - A per-playthrough session journal: catches, level-ups, evolutions, badges, symbols, and Pickup finds, kept as JSONL with a Markdown copy under the plugin state directory.
 - Collection totals for HMs, flutes, berries, Secret Base furniture, dolls, and placed decorations.
+- "Collection goals", "Master Rank contests" and "Frontier side goals" checklists that name what is still missing instead of giving totals: the Slateport Fan Club scarves (flagged "ready" when the lead Pokémon already meets the 200 condition), move tutors, Berry Master's wife berries, a persistent record of daily berry gifts, the Glass Ornament paintings, the named furniture / Fun / Comfort / doll items still needed and where each is sold, placed room and Secret Base slots, flutes, the five Master Rank categories with the party's ribbon eligibility and best condition, Trainer Hill clears, apprentice requirements, Battle Tent wins and Scott's rewards. Goals whose achievement is already unlocked on your RetroAchievements account are hidden.
+- A read-only Battle Frontier planner inside the Battle Frontier panel: the straight-win count at which each Frontier Brain appears (Tower 34/69, Pike 27/139 and so on), your Level 50 and Open streaks against that count, each Brain's team with held item, nature, abilities and moves, which of your party's strong moves hit it super-effectively, a Tower plan that lines up both Anabel symbols with the Silver and Gold Shield milestones, and alerts when a reset would wipe an active streak or the Brain is the next opponent. The planner itself never writes to the game.
+
+### Assists
+
+Opt-in buttons that change the running game. They are Windows-only, write through a verified RetroArch process mapping, never write during a battle, check the live memory over both channels before writing and read every value back afterwards. The mapping is found by content: first the EXP multiplier's single-allocation layout (mGBA), then separate EWRAM and IWRAM allocations (VBA Next), which take about 3 s to locate the first time. Toggles start off and reset with the session. These break hardcore rules; the account risk is yours.
+
+- **Frontier assists** panel:
+  - *Streak keeper* banks the best win streak per facility and level (Tower, Dome, Palace, Arena, Factory, Pike, Pyramid; singles, doubles and multis; Lv50 and Open). When the game drops a streak (a lost round clears only the "active" bit; retiring also zeroes the counter), the keeper puts the streak, the Factory rental count and the bit back once the lobby is idle again. It does nothing for a facility whose Silver and Gold symbols you already own, and it never restores a streak it did not see active this session. Banks are kept per playthrough in `streak-bank-<trainer>.json`; *Forget banked streaks* clears them. Turn the keeper off when you want a genuinely fresh run.
+  - *Pyramid light* holds the Battle Pyramid light radius at the game's maximum (120). The game rebuilds its light mask only when a floor or room loads, so the wider circle may appear at the next room or after a battle.
+- **Field assists** panel:
+  - *Roll day* rewinds the day counter by one so the game's own once-a-day reset (daily gifts, berry masters, tickets) runs on its next clock tick. It needs the in-game clock set; the clock only ticks outside Pokémon Centers, so keep walking. The panel reports when the reset ran or when none arrived within 30 s.
+  - *Ripen berries* winds the berry clock back by the largest number of minutes that ripens as many growing trees as possible without letting any ripe tree lapse into regrowth (it keeps a one-minute margin). It refuses when nothing is growing or a ripe tree would be lost; harvest first.
+  - *Charge rematches* flags every fought trainer and Gym Leader who has no rematch yet with the stage the game would choose, bypassing the Match Call registration and the random call roll. A trainer whose every team is already beaten gets the final stage, as in the game, and fights their last team again. Elite Four and Champion slots are left alone, and Wally's slot waits for his Victory Road fight.
+  - *Grant soot* sets the Glass Workshop ash counter to the amount the missing flutes and the Pretty Chair and Pretty Desk still need (up to the game's 9999 cap), so one visit buys them. It needs the Soot Sack in the bag, and says when to top up again.
 
 ## Accuracy Boundaries
 
@@ -80,10 +95,14 @@ The main rail is divided into Area, Party, and Goals views. Urgent battle, missa
 - Opponent teams come from runtime memory. A trainer or Frontier opponent is not exposed until the game has generated and loaded that roster.
 - RTC details report save-backed world-event state. `Last processed` is the last game time-event update, not a direct read of the host hardware clock.
 - Egg steps are an upper-bound estimate from remaining cycles and the shared step counter.
+- The Frontier planner is advisory and read-only. A Brain appears only when the facility's streak counter matches its target exactly, so the plan counts wins per the decomp's tables (Dome counts tournaments, Pike rooms, Pyramid floors). Brain Pokémon have a random ability slot and personality, so both abilities are listed. Counters and threats are type-only and ignore STAB, abilities and stats; moves under 50 power are not suggested. The Factory Brain's team is random and is not previewed.
+- The assists write a few bytes straight into the live save blocks. The game's own save routine copies the block before it writes the checksum, so a write that lands inside that window of a save could produce a slot with a bad checksum; the game then falls back to the other slot. Avoid pressing an assist while the game is saving. The streak keeper's flag-bit layout, the streak, rental and berry-clock offsets, and the rematch table come from the pinned decomp and are checked against the live game's reads. The write path (mapping discovery on VBA Next, the in-battle and mismatch checks, the read-back), the soot granter and the rematch charger (on mGBA) were exercised against a running game; whether `VAR_TEMP_CHALLENGE_STATUS` is cleared on every map load, how soon the Pyramid light redraws, which items Scott rewards on the second playthrough, and the exact Match Call behaviour that the rematch charger skips were not verified against a running game. The streak keeper, day roll and berry aging have not been run live.
+- The checklists read what the save can prove. Battle Tent wins, Master Rank contest wins and daily berry gifts leave no permanent flag, so they are recorded only when the overlay sees them happen (a waiting tent prize, a Master win in the saved contest winners, or a gift flag set today) and are kept in `progress-ledger-<trainer>.json`. Anything done while the overlay is closed cannot be recovered. Sale Season, Iai Mon, Blend Master, the Game Corner special day, Gifted Kid, The House Always Wins, Size Matters, and the apprentice "defeat" and "team up" completions have no trackable state and are not counted.
+- Decoration sets follow the achievement text: Furniture is the desks, chairs and plants; Fun is the ornaments and posters plus one tent; FREN Collector excludes the dolls that cannot be obtained. The Berry Master's wife goal is read as four of her five phrase berries, "fully furnished" is read as every placement slot filled, and Scott's reward list is taken from his house scripts.
 
 ## Generated Knowledge
 
-Runtime construction loads `game/data/emerald_knowledge.json`. It contains versioned indexes generated from the exact pinned decomp revision: maps and connections, encounters, species mechanics, items, moves, trainers, route completion, static acquisitions, evolution edges, Feebas tiles, the Gen III type chart, and the Battle Frontier facility Pokémon table used to decode Factory rentals.
+Runtime construction loads `game/data/emerald_knowledge.json`. It contains versioned indexes generated from the exact pinned decomp revision: maps and connections, encounters, species mechanics, items, moves, trainers, route completion, static acquisitions, evolution edges, Feebas tiles, the Gen III type chart, the Battle Facility Pokémon table used to decode Factory rentals, the Frontier Brain streak targets and teams, and the decoration catalogue with shop sources.
 
 Regenerate and verify it after intentionally updating the pinned decomp:
 
@@ -105,7 +124,7 @@ python tools\generate_poc_windows.py --config <path\to\retroarch.cfg> --check
 
 ## Local State
 
-Best training areas, hunt statistics (`hunt-<trainer>.json`), the session journal (`journal-<trainer>.jsonl` plus a Markdown copy), and rendered species icons are cached per player Trainer ID under `%LOCALAPPDATA%/RetroArchOverlay/plugin-state/org.jeschete.retroarch-overlay.pokeemerald/`. A second save no longer inherits routes observed by another playthrough.
+Best training areas, hunt statistics (`hunt-<trainer>.json`), the session journal (`journal-<trainer>.jsonl` plus a Markdown copy), the collection ledger (`progress-ledger-<trainer>.json`), the streak keeper's banks (`streak-bank-<trainer>.json`), and rendered species icons are cached per player Trainer ID under `%LOCALAPPDATA%/RetroArchOverlay/plugin-state/org.jeschete.retroarch-overlay.pokeemerald/`. A second save no longer inherits routes observed by another playthrough.
 
 Optional feature reads are isolated. If one memory region is temporarily unavailable, its section reports the failure while location, encounter, and other independent sections continue updating. Snapshot side effects are committed only after the save-block pointers are verified, preventing a torn read from writing false journal or tracker data. Full tracebacks are available in the host rotating log.
 

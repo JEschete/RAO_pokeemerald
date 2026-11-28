@@ -4,7 +4,9 @@ from retroarch_overlay.core.contracts import MemoryReader
 from retroarch_overlay.models import PanelAction, PanelRow, PanelSection
 
 from .factory import FactoryAdvisor, decode_rentals
+from .frontier_edge import FrontierEdge
 from .memory import VARS_OFFSET, VARS_START
+from .state import PokemonState
 
 
 FRONTIER_OFFSET = 0x64C
@@ -40,10 +42,12 @@ class BattleFrontierDashboard:
         flag_ids: dict[str, int],
         variable_ids: dict[str, int],
         factory_advisor: FactoryAdvisor | None = None,
+        edge: FrontierEdge | None = None,
     ) -> None:
         self._flag_ids = flag_ids
         self._variable_ids = variable_ids
         self._factory_advisor = factory_advisor
+        self._edge = edge
 
     def section(
         self,
@@ -51,6 +55,7 @@ class BattleFrontierDashboard:
         save_block_1: int,
         save_block_2: int,
         flags: bytes,
+        party: tuple[PokemonState, ...] = (),
     ) -> PanelSection:
         data = memory.read_memory(save_block_2 + FRONTIER_OFFSET, FRONTIER_SIZE)
         if len(data) != FRONTIER_SIZE:
@@ -106,7 +111,19 @@ class BattleFrontierDashboard:
                 ]
                 rows.extend(advice[:1])
 
+        edge_details: list[PanelRow] = []
+        if self._edge is not None:
+            alerts, edge_details = self._edge.rows(
+                data,
+                lambda name: self._flag(flags, name),
+                party,
+                facility_id,
+                self._variable(memory, save_block_1, "VAR_FRONTIER_BATTLE_MODE"),
+            )
+            rows.extend(alerts)
+
         details = [PanelRow("BATTLE FRONTIER")]
+        details.extend(edge_details)
         details.extend(
             PanelRow(
                 f"{streak.facility} · Lv 50 {streak.level_50} · "

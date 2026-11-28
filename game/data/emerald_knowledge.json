@@ -79,6 +79,1015 @@
     "8": "Sand Veil",
     "9": "Static"
   },
+  "berry_stage_hours": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    4,
+    3,
+    3,
+    12,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    1,
+    1,
+    1,
+    1,
+    1,
+    3,
+    3,
+    3,
+    3,
+    3,
+    6,
+    6,
+    6,
+    6,
+    6,
+    18,
+    18,
+    18,
+    18,
+    18,
+    24,
+    24,
+    24,
+    24,
+    24,
+    24,
+    24,
+    24
+  ],
+  "decorations": {
+    "1": {
+      "category": "desk",
+      "constant": "DECOR_SMALL_DESK",
+      "name": "Small Desk",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "10": {
+      "category": "chair",
+      "constant": "DECOR_SMALL_CHAIR",
+      "name": "Small Chair",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "100": {
+      "category": "doll",
+      "constant": "DECOR_SEEDOT_DOLL",
+      "name": "Seedot Doll",
+      "sources": []
+    },
+    "101": {
+      "category": "cushion",
+      "constant": "DECOR_PIKA_CUSHION",
+      "name": "Pika Cushion",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "102": {
+      "category": "cushion",
+      "constant": "DECOR_ROUND_CUSHION",
+      "name": "Round Cushion",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "103": {
+      "category": "cushion",
+      "constant": "DECOR_KISS_CUSHION",
+      "name": "Kiss Cushion",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "104": {
+      "category": "cushion",
+      "constant": "DECOR_ZIGZAG_CUSHION",
+      "name": "Zigzag Cushion",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "105": {
+      "category": "cushion",
+      "constant": "DECOR_SPIN_CUSHION",
+      "name": "Spin Cushion",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "106": {
+      "category": "cushion",
+      "constant": "DECOR_DIAMOND_CUSHION",
+      "name": "Diamond Cushion",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "107": {
+      "category": "cushion",
+      "constant": "DECOR_BALL_CUSHION",
+      "name": "Ball Cushion",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F",
+        "Mauville Old Man \u00b7 Trader"
+      ]
+    },
+    "108": {
+      "category": "cushion",
+      "constant": "DECOR_GRASS_CUSHION",
+      "name": "Grass Cushion",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "109": {
+      "category": "cushion",
+      "constant": "DECOR_FIRE_CUSHION",
+      "name": "Fire Cushion",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "11": {
+      "category": "chair",
+      "constant": "DECOR_POKEMON_CHAIR",
+      "name": "Pok\u00e9mon Chair",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "110": {
+      "category": "cushion",
+      "constant": "DECOR_WATER_CUSHION",
+      "name": "Water Cushion",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "111": {
+      "category": "doll",
+      "constant": "DECOR_SNORLAX_DOLL",
+      "name": "Snorlax Doll",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "112": {
+      "category": "doll",
+      "constant": "DECOR_RHYDON_DOLL",
+      "name": "Rhydon Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop"
+      ]
+    },
+    "113": {
+      "category": "doll",
+      "constant": "DECOR_LAPRAS_DOLL",
+      "name": "Lapras Doll",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "114": {
+      "category": "doll",
+      "constant": "DECOR_VENUSAUR_DOLL",
+      "name": "Venusaur Doll",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "115": {
+      "category": "doll",
+      "constant": "DECOR_CHARIZARD_DOLL",
+      "name": "Charizard Doll",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "116": {
+      "category": "doll",
+      "constant": "DECOR_BLASTOISE_DOLL",
+      "name": "Blastoise Doll",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "117": {
+      "category": "doll",
+      "constant": "DECOR_WAILMER_DOLL",
+      "name": "Wailmer Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop",
+        "Sootopolis City \u00b7 House 6"
+      ]
+    },
+    "118": {
+      "category": "doll",
+      "constant": "DECOR_REGIROCK_DOLL",
+      "name": "Regirock Doll",
+      "sources": []
+    },
+    "119": {
+      "category": "doll",
+      "constant": "DECOR_REGICE_DOLL",
+      "name": "Regice Doll",
+      "sources": []
+    },
+    "12": {
+      "category": "chair",
+      "constant": "DECOR_HEAVY_CHAIR",
+      "name": "Heavy Chair",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "120": {
+      "category": "doll",
+      "constant": "DECOR_REGISTEEL_DOLL",
+      "name": "Registeel Doll",
+      "sources": []
+    },
+    "13": {
+      "category": "chair",
+      "constant": "DECOR_PRETTY_CHAIR",
+      "name": "Pretty Chair",
+      "sources": [
+        "Route 113 \u00b7 Glass Workshop"
+      ]
+    },
+    "14": {
+      "category": "chair",
+      "constant": "DECOR_COMFORT_CHAIR",
+      "name": "Comfort Chair",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "15": {
+      "category": "chair",
+      "constant": "DECOR_RAGGED_CHAIR",
+      "name": "Ragged Chair",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "16": {
+      "category": "chair",
+      "constant": "DECOR_BRICK_CHAIR",
+      "name": "Brick Chair",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "17": {
+      "category": "chair",
+      "constant": "DECOR_CAMP_CHAIR",
+      "name": "Camp Chair",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "18": {
+      "category": "chair",
+      "constant": "DECOR_HARD_CHAIR",
+      "name": "Hard Chair",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "19": {
+      "category": "plant",
+      "constant": "DECOR_RED_PLANT",
+      "name": "Red Plant",
+      "sources": [
+        "Route 104 \u00b7 Pretty Petal Flower Shop"
+      ]
+    },
+    "2": {
+      "category": "desk",
+      "constant": "DECOR_POKEMON_DESK",
+      "name": "Pok\u00e9mon Desk",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "20": {
+      "category": "plant",
+      "constant": "DECOR_TROPICAL_PLANT",
+      "name": "Tropical Plant",
+      "sources": [
+        "Route 104 \u00b7 Pretty Petal Flower Shop"
+      ]
+    },
+    "21": {
+      "category": "plant",
+      "constant": "DECOR_PRETTY_FLOWERS",
+      "name": "Pretty Flowers",
+      "sources": [
+        "Mauville Old Man \u00b7 Trader",
+        "Route 104 \u00b7 Pretty Petal Flower Shop"
+      ]
+    },
+    "22": {
+      "category": "plant",
+      "constant": "DECOR_COLORFUL_PLANT",
+      "name": "Colorful Plant",
+      "sources": [
+        "Route 104 \u00b7 Pretty Petal Flower Shop"
+      ]
+    },
+    "23": {
+      "category": "plant",
+      "constant": "DECOR_BIG_PLANT",
+      "name": "Big Plant",
+      "sources": [
+        "Route 104 \u00b7 Pretty Petal Flower Shop"
+      ]
+    },
+    "24": {
+      "category": "plant",
+      "constant": "DECOR_GORGEOUS_PLANT",
+      "name": "Gorgeous Plant",
+      "sources": [
+        "Route 104 \u00b7 Pretty Petal Flower Shop"
+      ]
+    },
+    "25": {
+      "category": "ornament",
+      "constant": "DECOR_RED_BRICK",
+      "name": "Red Brick",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "26": {
+      "category": "ornament",
+      "constant": "DECOR_YELLOW_BRICK",
+      "name": "Yellow Brick",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "27": {
+      "category": "ornament",
+      "constant": "DECOR_BLUE_BRICK",
+      "name": "Blue Brick",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "28": {
+      "category": "ornament",
+      "constant": "DECOR_RED_BALLOON",
+      "name": "Red Balloon",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "29": {
+      "category": "ornament",
+      "constant": "DECOR_BLUE_BALLOON",
+      "name": "Blue Balloon",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "3": {
+      "category": "desk",
+      "constant": "DECOR_HEAVY_DESK",
+      "name": "Heavy Desk",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "30": {
+      "category": "ornament",
+      "constant": "DECOR_YELLOW_BALLOON",
+      "name": "Yellow Balloon",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "31": {
+      "category": "ornament",
+      "constant": "DECOR_RED_TENT",
+      "name": "Red Tent",
+      "sources": [
+        "Route 110 \u00b7 Trick House End",
+        "Route 110 \u00b7 Trick House Entrance"
+      ]
+    },
+    "32": {
+      "category": "ornament",
+      "constant": "DECOR_BLUE_TENT",
+      "name": "Blue Tent",
+      "sources": [
+        "Route 110 \u00b7 Trick House End",
+        "Route 110 \u00b7 Trick House Entrance"
+      ]
+    },
+    "33": {
+      "category": "ornament",
+      "constant": "DECOR_SOLID_BOARD",
+      "name": "Solid Board",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop"
+      ]
+    },
+    "34": {
+      "category": "ornament",
+      "constant": "DECOR_SLIDE",
+      "name": "Slide",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop"
+      ]
+    },
+    "35": {
+      "category": "ornament",
+      "constant": "DECOR_FENCE_LENGTH",
+      "name": "Fence Length",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop"
+      ]
+    },
+    "36": {
+      "category": "ornament",
+      "constant": "DECOR_FENCE_WIDTH",
+      "name": "Fence Width",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop"
+      ]
+    },
+    "37": {
+      "category": "ornament",
+      "constant": "DECOR_TIRE",
+      "name": "Tire",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop",
+        "Mauville Old Man \u00b7 Trader"
+      ]
+    },
+    "38": {
+      "category": "ornament",
+      "constant": "DECOR_STAND",
+      "name": "Stand",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop"
+      ]
+    },
+    "39": {
+      "category": "ornament",
+      "constant": "DECOR_MUD_BALL",
+      "name": "Mud Ball",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop"
+      ]
+    },
+    "4": {
+      "category": "desk",
+      "constant": "DECOR_RAGGED_DESK",
+      "name": "Ragged Desk",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "40": {
+      "category": "ornament",
+      "constant": "DECOR_BREAKABLE_DOOR",
+      "name": "Breakable Door",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop"
+      ]
+    },
+    "41": {
+      "category": "ornament",
+      "constant": "DECOR_SAND_ORNAMENT",
+      "name": "Sand Ornament",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop"
+      ]
+    },
+    "42": {
+      "category": "ornament",
+      "constant": "DECOR_SILVER_SHIELD",
+      "name": "Silver Shield",
+      "sources": [
+        "Battle Frontier \u00b7 Scotts House"
+      ]
+    },
+    "43": {
+      "category": "ornament",
+      "constant": "DECOR_GOLD_SHIELD",
+      "name": "Gold Shield",
+      "sources": [
+        "Battle Frontier \u00b7 Scotts House"
+      ]
+    },
+    "44": {
+      "category": "ornament",
+      "constant": "DECOR_GLASS_ORNAMENT",
+      "name": "Glass Ornament",
+      "sources": [
+        "Lilycove City \u00b7 Lilycove Museum \u00b7 2F"
+      ]
+    },
+    "45": {
+      "category": "ornament",
+      "constant": "DECOR_TV",
+      "name": "Tv",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop"
+      ]
+    },
+    "46": {
+      "category": "ornament",
+      "constant": "DECOR_ROUND_TV",
+      "name": "Round Tv",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop"
+      ]
+    },
+    "47": {
+      "category": "ornament",
+      "constant": "DECOR_CUTE_TV",
+      "name": "Cute Tv",
+      "sources": [
+        "Lilycove City \u00b7 Department Store Rooftop"
+      ]
+    },
+    "48": {
+      "category": "mat",
+      "constant": "DECOR_GLITTER_MAT",
+      "name": "Glitter Mat",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "49": {
+      "category": "mat",
+      "constant": "DECOR_JUMP_MAT",
+      "name": "Jump Mat",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "5": {
+      "category": "desk",
+      "constant": "DECOR_COMFORT_DESK",
+      "name": "Comfort Desk",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "50": {
+      "category": "mat",
+      "constant": "DECOR_SPIN_MAT",
+      "name": "Spin Mat",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "51": {
+      "category": "mat",
+      "constant": "DECOR_C_LOW_NOTE_MAT",
+      "name": "C Low Note Mat",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "52": {
+      "category": "mat",
+      "constant": "DECOR_D_NOTE_MAT",
+      "name": "D Note Mat",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "53": {
+      "category": "mat",
+      "constant": "DECOR_E_NOTE_MAT",
+      "name": "E Note Mat",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "54": {
+      "category": "mat",
+      "constant": "DECOR_F_NOTE_MAT",
+      "name": "F Note Mat",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "55": {
+      "category": "mat",
+      "constant": "DECOR_G_NOTE_MAT",
+      "name": "G Note Mat",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "56": {
+      "category": "mat",
+      "constant": "DECOR_A_NOTE_MAT",
+      "name": "A Note Mat",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "57": {
+      "category": "mat",
+      "constant": "DECOR_B_NOTE_MAT",
+      "name": "B Note Mat",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "58": {
+      "category": "mat",
+      "constant": "DECOR_C_HIGH_NOTE_MAT",
+      "name": "C High Note Mat",
+      "sources": [
+        "Slateport City"
+      ]
+    },
+    "59": {
+      "category": "mat",
+      "constant": "DECOR_SURF_MAT",
+      "name": "Surf Mat",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "6": {
+      "category": "desk",
+      "constant": "DECOR_PRETTY_DESK",
+      "name": "Pretty Desk",
+      "sources": [
+        "Route 113 \u00b7 Glass Workshop"
+      ]
+    },
+    "60": {
+      "category": "mat",
+      "constant": "DECOR_THUNDER_MAT",
+      "name": "Thunder Mat",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "61": {
+      "category": "mat",
+      "constant": "DECOR_FIRE_BLAST_MAT",
+      "name": "Fire Blast Mat",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "62": {
+      "category": "mat",
+      "constant": "DECOR_POWDER_SNOW_MAT",
+      "name": "Powder Snow Mat",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "63": {
+      "category": "mat",
+      "constant": "DECOR_ATTRACT_MAT",
+      "name": "Attract Mat",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "64": {
+      "category": "mat",
+      "constant": "DECOR_FISSURE_MAT",
+      "name": "Fissure Mat",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "65": {
+      "category": "mat",
+      "constant": "DECOR_SPIKES_MAT",
+      "name": "Spikes Mat",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "66": {
+      "category": "poster",
+      "constant": "DECOR_BALL_POSTER",
+      "name": "Ball Poster",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "67": {
+      "category": "poster",
+      "constant": "DECOR_GREEN_POSTER",
+      "name": "Green Poster",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "68": {
+      "category": "poster",
+      "constant": "DECOR_RED_POSTER",
+      "name": "Red Poster",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "69": {
+      "category": "poster",
+      "constant": "DECOR_BLUE_POSTER",
+      "name": "Blue Poster",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "7": {
+      "category": "desk",
+      "constant": "DECOR_BRICK_DESK",
+      "name": "Brick Desk",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "70": {
+      "category": "poster",
+      "constant": "DECOR_CUTE_POSTER",
+      "name": "Cute Poster",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "71": {
+      "category": "poster",
+      "constant": "DECOR_PIKA_POSTER",
+      "name": "Pika Poster",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "72": {
+      "category": "poster",
+      "constant": "DECOR_LONG_POSTER",
+      "name": "Long Poster",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "73": {
+      "category": "poster",
+      "constant": "DECOR_SEA_POSTER",
+      "name": "Sea Poster",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "74": {
+      "category": "poster",
+      "constant": "DECOR_SKY_POSTER",
+      "name": "Sky Poster",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "75": {
+      "category": "poster",
+      "constant": "DECOR_KISS_POSTER",
+      "name": "Kiss Poster",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "76": {
+      "category": "doll",
+      "constant": "DECOR_PICHU_DOLL",
+      "name": "Pichu Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "77": {
+      "category": "doll",
+      "constant": "DECOR_PIKACHU_DOLL",
+      "name": "Pikachu Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "78": {
+      "category": "doll",
+      "constant": "DECOR_MARILL_DOLL",
+      "name": "Marill Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F",
+        "Slateport City"
+      ]
+    },
+    "79": {
+      "category": "doll",
+      "constant": "DECOR_TOGEPI_DOLL",
+      "name": "Togepi Doll",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "8": {
+      "category": "desk",
+      "constant": "DECOR_CAMP_DESK",
+      "name": "Camp Desk",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "80": {
+      "category": "doll",
+      "constant": "DECOR_CYNDAQUIL_DOLL",
+      "name": "Cyndaquil Doll",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "81": {
+      "category": "doll",
+      "constant": "DECOR_CHIKORITA_DOLL",
+      "name": "Chikorita Doll",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "82": {
+      "category": "doll",
+      "constant": "DECOR_TOTODILE_DOLL",
+      "name": "Totodile Doll",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "83": {
+      "category": "doll",
+      "constant": "DECOR_JIGGLYPUFF_DOLL",
+      "name": "Jigglypuff Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "84": {
+      "category": "doll",
+      "constant": "DECOR_MEOWTH_DOLL",
+      "name": "Meowth Doll",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "85": {
+      "category": "doll",
+      "constant": "DECOR_CLEFAIRY_DOLL",
+      "name": "Clefairy Doll",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "86": {
+      "category": "doll",
+      "constant": "DECOR_DITTO_DOLL",
+      "name": "Ditto Doll",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "87": {
+      "category": "doll",
+      "constant": "DECOR_SMOOCHUM_DOLL",
+      "name": "Smoochum Doll",
+      "sources": [
+        "Battle Frontier \u00b7 Exchange Service Corner"
+      ]
+    },
+    "88": {
+      "category": "doll",
+      "constant": "DECOR_TREECKO_DOLL",
+      "name": "Treecko Doll",
+      "sources": [
+        "Mauville City \u00b7 Game Corner"
+      ]
+    },
+    "89": {
+      "category": "doll",
+      "constant": "DECOR_TORCHIC_DOLL",
+      "name": "Torchic Doll",
+      "sources": [
+        "Mauville City \u00b7 Game Corner"
+      ]
+    },
+    "9": {
+      "category": "desk",
+      "constant": "DECOR_HARD_DESK",
+      "name": "Hard Desk",
+      "sources": [
+        "Fortree City \u00b7 Decoration Shop"
+      ]
+    },
+    "90": {
+      "category": "doll",
+      "constant": "DECOR_MUDKIP_DOLL",
+      "name": "Mudkip Doll",
+      "sources": [
+        "Mauville City \u00b7 Game Corner"
+      ]
+    },
+    "91": {
+      "category": "doll",
+      "constant": "DECOR_DUSKULL_DOLL",
+      "name": "Duskull Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F",
+        "Mauville Old Man \u00b7 Trader"
+      ]
+    },
+    "92": {
+      "category": "doll",
+      "constant": "DECOR_WYNAUT_DOLL",
+      "name": "Wynaut Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "93": {
+      "category": "doll",
+      "constant": "DECOR_BALTOY_DOLL",
+      "name": "Baltoy Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "94": {
+      "category": "doll",
+      "constant": "DECOR_KECLEON_DOLL",
+      "name": "Kecleon Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "95": {
+      "category": "doll",
+      "constant": "DECOR_AZURILL_DOLL",
+      "name": "Azurill Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F",
+        "Slateport City"
+      ]
+    },
+    "96": {
+      "category": "doll",
+      "constant": "DECOR_SKITTY_DOLL",
+      "name": "Skitty Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F",
+        "Slateport City"
+      ]
+    },
+    "97": {
+      "category": "doll",
+      "constant": "DECOR_SWABLU_DOLL",
+      "name": "Swablu Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "98": {
+      "category": "doll",
+      "constant": "DECOR_GULPIN_DOLL",
+      "name": "Gulpin Doll",
+      "sources": [
+        "Lilycove City \u00b7 Department Store \u00b7 5F"
+      ]
+    },
+    "99": {
+      "category": "doll",
+      "constant": "DECOR_LOTAD_DOLL",
+      "name": "Lotad Doll",
+      "sources": [
+        "Route 114 \u00b7 Lanettes House"
+      ]
+    }
+  },
   "encounter_group": {
     "encounters": [
       {
@@ -14323,6 +15332,821 @@
     "TRAINER_FLAGS_END": 2143,
     "TRAINER_FLAGS_START": 1280,
     "TRAINER_REGISTERED_FLAGS_START": 348
+  },
+  "frontier_brains": {
+    "streaks": {
+      "arena": [
+        28,
+        56,
+        28,
+        1
+      ],
+      "dome": [
+        4,
+        9,
+        5,
+        0
+      ],
+      "factory": [
+        21,
+        42,
+        21,
+        1
+      ],
+      "palace": [
+        21,
+        42,
+        21,
+        1
+      ],
+      "pike": [
+        28,
+        140,
+        56,
+        1
+      ],
+      "pyramid": [
+        21,
+        70,
+        35,
+        0
+      ],
+      "tower": [
+        35,
+        70,
+        35,
+        1
+      ]
+    },
+    "teams": {
+      "arena": {
+        "gold": [
+          {
+            "evs": [
+              252,
+              0,
+              0,
+              0,
+              252,
+              6
+            ],
+            "item": 134,
+            "iv": 31,
+            "moves": [
+              38,
+              109,
+              156,
+              94
+            ],
+            "nature": 20,
+            "species": "SPECIES_UMBREON"
+          },
+          {
+            "evs": [
+              252,
+              0,
+              252,
+              0,
+              6,
+              0
+            ],
+            "item": 200,
+            "iv": 31,
+            "moves": [
+              94,
+              95,
+              138,
+              194
+            ],
+            "nature": 15,
+            "species": "SPECIES_GENGAR"
+          },
+          {
+            "evs": [
+              6,
+              252,
+              0,
+              252,
+              0,
+              0
+            ],
+            "item": 141,
+            "iv": 31,
+            "moves": [
+              147,
+              264,
+              202,
+              29
+            ],
+            "nature": 13,
+            "species": "SPECIES_BRELOOM"
+          }
+        ],
+        "random": false,
+        "silver": [
+          {
+            "evs": [
+              106,
+              152,
+              0,
+              152,
+              0,
+              100
+            ],
+            "item": 170,
+            "iv": 20,
+            "moves": [
+              224,
+              317,
+              203,
+              179
+            ],
+            "nature": 13,
+            "species": "SPECIES_HERACROSS"
+          },
+          {
+            "evs": [
+              152,
+              0,
+              100,
+              0,
+              152,
+              106
+            ],
+            "item": 200,
+            "iv": 20,
+            "moves": [
+              34,
+              109,
+              94,
+              185
+            ],
+            "nature": 20,
+            "species": "SPECIES_UMBREON"
+          },
+          {
+            "evs": [
+              0,
+              252,
+              6,
+              252,
+              0,
+              0
+            ],
+            "item": 179,
+            "iv": 20,
+            "moves": [
+              247,
+              216,
+              109,
+              332
+            ],
+            "nature": 3,
+            "species": "SPECIES_SHEDINJA"
+          }
+        ]
+      },
+      "dome": {
+        "gold": [
+          {
+            "evs": [
+              252,
+              252,
+              6,
+              0,
+              0,
+              0
+            ],
+            "item": 200,
+            "iv": 31,
+            "moves": [
+              57,
+              89,
+              58,
+              243
+            ],
+            "nature": 2,
+            "species": "SPECIES_SWAMPERT"
+          },
+          {
+            "evs": [
+              252,
+              252,
+              6,
+              0,
+              0,
+              0
+            ],
+            "item": 183,
+            "iv": 31,
+            "moves": [
+              94,
+              309,
+              89,
+              182
+            ],
+            "nature": 2,
+            "species": "SPECIES_METAGROSS"
+          },
+          {
+            "evs": [
+              252,
+              0,
+              252,
+              6,
+              0,
+              0
+            ],
+            "item": 134,
+            "iv": 31,
+            "moves": [
+              85,
+              94,
+              347,
+              156
+            ],
+            "nature": 15,
+            "species": "SPECIES_LATIAS"
+          }
+        ],
+        "random": false,
+        "silver": [
+          {
+            "evs": [
+              152,
+              152,
+              106,
+              0,
+              100,
+              0
+            ],
+            "item": 196,
+            "iv": 20,
+            "moves": [
+              57,
+              89,
+              58,
+              68
+            ],
+            "nature": 2,
+            "species": "SPECIES_SWAMPERT"
+          },
+          {
+            "evs": [
+              152,
+              152,
+              106,
+              100,
+              0,
+              0
+            ],
+            "item": 141,
+            "iv": 20,
+            "moves": [
+              89,
+              280,
+              337,
+              332
+            ],
+            "nature": 3,
+            "species": "SPECIES_SALAMENCE"
+          },
+          {
+            "evs": [
+              100,
+              152,
+              106,
+              152,
+              0,
+              0
+            ],
+            "item": 180,
+            "iv": 20,
+            "moves": [
+              315,
+              157,
+              332,
+              89
+            ],
+            "nature": 17,
+            "species": "SPECIES_CHARIZARD"
+          }
+        ]
+      },
+      "factory": {
+        "gold": [],
+        "random": true,
+        "silver": []
+      },
+      "palace": {
+        "gold": [
+          {
+            "evs": [
+              6,
+              252,
+              252,
+              0,
+              0,
+              0
+            ],
+            "item": 180,
+            "iv": 31,
+            "moves": [
+              315,
+              245,
+              46,
+              182
+            ],
+            "nature": 11,
+            "species": "SPECIES_ARCANINE"
+          },
+          {
+            "evs": [
+              6,
+              252,
+              0,
+              252,
+              0,
+              0
+            ],
+            "item": 198,
+            "iv": 31,
+            "moves": [
+              63,
+              89,
+              247,
+              281
+            ],
+            "nature": 0,
+            "species": "SPECIES_SLAKING"
+          },
+          {
+            "evs": [
+              252,
+              0,
+              252,
+              6,
+              0,
+              0
+            ],
+            "item": 187,
+            "iv": 31,
+            "moves": [
+              59,
+              57,
+              44,
+              347
+            ],
+            "nature": 11,
+            "species": "SPECIES_SUICUNE"
+          }
+        ],
+        "random": false,
+        "silver": [
+          {
+            "evs": [
+              152,
+              0,
+              0,
+              152,
+              100,
+              106
+            ],
+            "item": 179,
+            "iv": 16,
+            "moves": [
+              109,
+              104,
+              92,
+              19
+            ],
+            "nature": 3,
+            "species": "SPECIES_CROBAT"
+          },
+          {
+            "evs": [
+              152,
+              152,
+              0,
+              106,
+              100,
+              0
+            ],
+            "item": 198,
+            "iv": 16,
+            "moves": [
+              89,
+              207,
+              247,
+              280
+            ],
+            "nature": 0,
+            "species": "SPECIES_SLAKING"
+          },
+          {
+            "evs": [
+              0,
+              0,
+              252,
+              0,
+              106,
+              152
+            ],
+            "item": 183,
+            "iv": 16,
+            "moves": [
+              58,
+              32,
+              109,
+              182
+            ],
+            "nature": 17,
+            "species": "SPECIES_LAPRAS"
+          }
+        ]
+      },
+      "pike": {
+        "gold": [
+          {
+            "evs": [
+              252,
+              0,
+              0,
+              0,
+              252,
+              6
+            ],
+            "item": 196,
+            "iv": 31,
+            "moves": [
+              207,
+              242,
+              188,
+              202
+            ],
+            "nature": 5,
+            "species": "SPECIES_SEVIPER"
+          },
+          {
+            "evs": [
+              252,
+              0,
+              0,
+              0,
+              6,
+              252
+            ],
+            "item": 179,
+            "iv": 31,
+            "moves": [
+              89,
+              157,
+              153,
+              103
+            ],
+            "nature": 2,
+            "species": "SPECIES_STEELIX"
+          },
+          {
+            "evs": [
+              252,
+              6,
+              0,
+              0,
+              0,
+              252
+            ],
+            "item": 134,
+            "iv": 31,
+            "moves": [
+              349,
+              216,
+              46,
+              156
+            ],
+            "nature": 3,
+            "species": "SPECIES_GYARADOS"
+          }
+        ],
+        "random": false,
+        "silver": [
+          {
+            "evs": [
+              252,
+              0,
+              252,
+              0,
+              6,
+              0
+            ],
+            "item": 183,
+            "iv": 16,
+            "moves": [
+              207,
+              242,
+              305,
+              202
+            ],
+            "nature": 2,
+            "species": "SPECIES_SEVIPER"
+          },
+          {
+            "evs": [
+              252,
+              0,
+              0,
+              0,
+              106,
+              252
+            ],
+            "item": 134,
+            "iv": 16,
+            "moves": [
+              92,
+              201,
+              182,
+              156
+            ],
+            "nature": 5,
+            "species": "SPECIES_SHUCKLE"
+          },
+          {
+            "evs": [
+              152,
+              0,
+              100,
+              0,
+              152,
+              106
+            ],
+            "item": 200,
+            "iv": 16,
+            "moves": [
+              58,
+              243,
+              57,
+              105
+            ],
+            "nature": 15,
+            "species": "SPECIES_MILOTIC"
+          }
+        ]
+      },
+      "pyramid": {
+        "gold": [
+          {
+            "evs": [
+              6,
+              0,
+              252,
+              252,
+              0,
+              0
+            ],
+            "item": 198,
+            "iv": 31,
+            "moves": [
+              59,
+              352,
+              332,
+              115
+            ],
+            "nature": 16,
+            "species": "SPECIES_ARTICUNO"
+          },
+          {
+            "evs": [
+              6,
+              0,
+              252,
+              252,
+              0,
+              0
+            ],
+            "item": 141,
+            "iv": 31,
+            "moves": [
+              87,
+              197,
+              65,
+              113
+            ],
+            "nature": 16,
+            "species": "SPECIES_ZAPDOS"
+          },
+          {
+            "evs": [
+              6,
+              0,
+              252,
+              252,
+              0,
+              0
+            ],
+            "item": 179,
+            "iv": 31,
+            "moves": [
+              126,
+              63,
+              332,
+              219
+            ],
+            "nature": 16,
+            "species": "SPECIES_MOLTRES"
+          }
+        ],
+        "random": false,
+        "silver": [
+          {
+            "evs": [
+              152,
+              152,
+              0,
+              0,
+              106,
+              100
+            ],
+            "item": 183,
+            "iv": 16,
+            "moves": [
+              153,
+              276,
+              89,
+              246
+            ],
+            "nature": 3,
+            "species": "SPECIES_REGIROCK"
+          },
+          {
+            "evs": [
+              152,
+              152,
+              0,
+              0,
+              6,
+              200
+            ],
+            "item": 200,
+            "iv": 16,
+            "moves": [
+              89,
+              232,
+              92,
+              334
+            ],
+            "nature": 3,
+            "species": "SPECIES_REGISTEEL"
+          },
+          {
+            "evs": [
+              106,
+              0,
+              152,
+              0,
+              100,
+              152
+            ],
+            "item": 134,
+            "iv": 16,
+            "moves": [
+              58,
+              133,
+              87,
+              156
+            ],
+            "nature": 15,
+            "species": "SPECIES_REGICE"
+          }
+        ]
+      },
+      "tower": {
+        "gold": [
+          {
+            "evs": [
+              158,
+              0,
+              252,
+              100,
+              0,
+              0
+            ],
+            "item": 141,
+            "iv": 31,
+            "moves": [
+              85,
+              347,
+              115,
+              156
+            ],
+            "nature": 15,
+            "species": "SPECIES_RAIKOU"
+          },
+          {
+            "evs": [
+              252,
+              0,
+              252,
+              6,
+              0,
+              0
+            ],
+            "item": 179,
+            "iv": 31,
+            "moves": [
+              94,
+              347,
+              105,
+              337
+            ],
+            "nature": 15,
+            "species": "SPECIES_LATIOS"
+          },
+          {
+            "evs": [
+              252,
+              252,
+              0,
+              0,
+              6,
+              0
+            ],
+            "item": 134,
+            "iv": 31,
+            "moves": [
+              174,
+              216,
+              156,
+              247
+            ],
+            "nature": 3,
+            "species": "SPECIES_SNORLAX"
+          }
+        ],
+        "random": false,
+        "silver": [
+          {
+            "evs": [
+              106,
+              0,
+              152,
+              152,
+              100,
+              0
+            ],
+            "item": 179,
+            "iv": 24,
+            "moves": [
+              9,
+              7,
+              8,
+              50
+            ],
+            "nature": 15,
+            "species": "SPECIES_ALAKAZAM"
+          },
+          {
+            "evs": [
+              100,
+              152,
+              152,
+              0,
+              100,
+              6
+            ],
+            "item": 141,
+            "iv": 24,
+            "moves": [
+              126,
+              347,
+              216,
+              46
+            ],
+            "nature": 1,
+            "species": "SPECIES_ENTEI"
+          },
+          {
+            "evs": [
+              152,
+              152,
+              0,
+              0,
+              106,
+              100
+            ],
+            "item": 183,
+            "iv": 24,
+            "moves": [
+              34,
+              187,
+              281,
+              247
+            ],
+            "nature": 3,
+            "species": "SPECIES_SNORLAX"
+          }
+        ]
+      }
+    }
   },
   "frontier_mons": [
     {
@@ -32502,6 +34326,558 @@
     "SPECIES_ZIGZAGOON": 263,
     "SPECIES_ZUBAT": 41
   },
+  "rematch_trainers": {
+    "elite_four_index": 73,
+    "entries": [
+      [
+        37,
+        40,
+        41,
+        42,
+        43
+      ],
+      [
+        737,
+        812,
+        813,
+        814,
+        815
+      ],
+      [
+        44,
+        47,
+        48,
+        49,
+        50
+      ],
+      [
+        57,
+        60,
+        61,
+        62,
+        63
+      ],
+      [
+        64,
+        67,
+        68,
+        69,
+        70
+      ],
+      [
+        687,
+        688,
+        689,
+        690,
+        691
+      ],
+      [
+        767,
+        828,
+        829,
+        830,
+        831
+      ],
+      [
+        94,
+        101,
+        102,
+        103,
+        104
+      ],
+      [
+        78,
+        84,
+        85,
+        86,
+        87
+      ],
+      [
+        108,
+        110,
+        111,
+        112,
+        113
+      ],
+      [
+        114,
+        120,
+        121,
+        122,
+        123
+      ],
+      [
+        144,
+        844,
+        845,
+        846,
+        847
+      ],
+      [
+        127,
+        132,
+        133,
+        134,
+        135
+      ],
+      [
+        136,
+        139,
+        140,
+        141,
+        142
+      ],
+      [
+        143,
+        147,
+        148,
+        149,
+        150
+      ],
+      [
+        155,
+        175,
+        176,
+        177,
+        178
+      ],
+      [
+        183,
+        184,
+        185,
+        186,
+        187
+      ],
+      [
+        672,
+        824,
+        825,
+        826,
+        827
+      ],
+      [
+        195,
+        832,
+        833,
+        834,
+        835
+      ],
+      [
+        196,
+        197,
+        198,
+        199,
+        200
+      ],
+      [
+        206,
+        207,
+        208,
+        209,
+        210
+      ],
+      [
+        216,
+        219,
+        220,
+        221,
+        222
+      ],
+      [
+        681,
+        682,
+        683,
+        684,
+        685
+      ],
+      [
+        226,
+        228,
+        229,
+        230,
+        231
+      ],
+      [
+        238,
+        239,
+        240,
+        241,
+        242
+      ],
+      [
+        249,
+        250,
+        251,
+        252,
+        253
+      ],
+      [
+        254,
+        257,
+        258,
+        259,
+        260
+      ],
+      [
+        280,
+        282,
+        283,
+        284,
+        285
+      ],
+      [
+        273,
+        276,
+        277,
+        278,
+        279
+      ],
+      [
+        287,
+        288,
+        289,
+        290,
+        291
+      ],
+      [
+        302,
+        303,
+        304,
+        305,
+        306
+      ],
+      [
+        293,
+        295,
+        296,
+        297,
+        298
+      ],
+      [
+        307,
+        308,
+        309,
+        310,
+        311
+      ],
+      [
+        313,
+        314,
+        315,
+        316,
+        317
+      ],
+      [
+        318,
+        328,
+        329,
+        330,
+        331
+      ],
+      [
+        339,
+        346,
+        347,
+        348,
+        349
+      ],
+      [
+        376,
+        379,
+        380,
+        381,
+        382
+      ],
+      [
+        369,
+        370,
+        371,
+        372,
+        373
+      ],
+      [
+        358,
+        360,
+        361,
+        362,
+        363
+      ],
+      [
+        364,
+        365,
+        366,
+        367,
+        368
+      ],
+      [
+        386,
+        388,
+        389,
+        390,
+        391
+      ],
+      [
+        353,
+        354,
+        355,
+        356,
+        357
+      ],
+      [
+        377,
+        820,
+        821,
+        822,
+        823
+      ],
+      [
+        392,
+        393,
+        394,
+        395,
+        396
+      ],
+      [
+        406,
+        409,
+        410,
+        411,
+        412
+      ],
+      [
+        419,
+        421,
+        422,
+        423,
+        424
+      ],
+      [
+        427,
+        430,
+        431,
+        432,
+        433
+      ],
+      [
+        434,
+        437,
+        438,
+        439,
+        440
+      ],
+      [
+        449,
+        465,
+        466,
+        467,
+        468
+      ],
+      [
+        474,
+        477,
+        478,
+        479,
+        480
+      ],
+      [
+        481,
+        482,
+        487,
+        488,
+        489
+      ],
+      [
+        492,
+        497,
+        498,
+        499,
+        500
+      ],
+      [
+        740,
+        816,
+        817,
+        818,
+        819
+      ],
+      [
+        512,
+        515,
+        516,
+        517,
+        518
+      ],
+      [
+        545,
+        548,
+        549,
+        550,
+        551
+      ],
+      [
+        538,
+        541,
+        542,
+        543,
+        544
+      ],
+      [
+        9,
+        840,
+        841,
+        842,
+        843
+      ],
+      [
+        559,
+        562,
+        563,
+        564,
+        565
+      ],
+      [
+        552,
+        555,
+        556,
+        557,
+        558
+      ],
+      [
+        604,
+        607,
+        608,
+        609,
+        610
+      ],
+      [
+        621,
+        622,
+        623,
+        624,
+        625
+      ],
+      [
+        627,
+        636,
+        637,
+        638,
+        639
+      ],
+      [
+        1,
+        836,
+        837,
+        838,
+        839
+      ],
+      [
+        642,
+        643,
+        644,
+        645,
+        646
+      ],
+      [
+        657,
+        658,
+        659,
+        660,
+        660
+      ],
+      [
+        265,
+        770,
+        771,
+        772,
+        773
+      ],
+      [
+        266,
+        774,
+        775,
+        776,
+        777
+      ],
+      [
+        267,
+        778,
+        779,
+        780,
+        781
+      ],
+      [
+        268,
+        782,
+        783,
+        784,
+        785
+      ],
+      [
+        269,
+        786,
+        787,
+        788,
+        789
+      ],
+      [
+        270,
+        790,
+        791,
+        792,
+        793
+      ],
+      [
+        271,
+        794,
+        795,
+        796,
+        797
+      ],
+      [
+        272,
+        798,
+        799,
+        800,
+        801
+      ],
+      [
+        261,
+        261,
+        261,
+        261,
+        261
+      ],
+      [
+        262,
+        262,
+        262,
+        262,
+        262
+      ],
+      [
+        263,
+        263,
+        263,
+        263,
+        263
+      ],
+      [
+        264,
+        264,
+        264,
+        264,
+        264
+      ],
+      [
+        335,
+        335,
+        335,
+        335,
+        335
+      ]
+    ],
+    "wally_index": 64
+  },
   "rematches": {
     "ABANDONEDSHIPROOMS1F": [
       [
@@ -37960,7 +40336,7 @@
       }
     }
   },
-  "schema_version": 2,
+  "schema_version": 4,
   "source_revision": "5eff78649e7170a877b961ef0b3da13b81a16038",
   "species": {
     "SPECIES_ABRA": {

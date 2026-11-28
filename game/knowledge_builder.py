@@ -9,7 +9,7 @@ from typing import Any
 from .feebas import load_route119_fishing_spots
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 4
 SOURCE_REVISION = "5eff78649e7170a877b961ef0b3da13b81a16038"
 
 
@@ -45,6 +45,8 @@ def build_knowledge(root: Path) -> dict[str, Any]:
     route_trackers = build_route_trackers(root, map_names, flag_ids, trainer_ids)
     item_locations = load_item_locations(root, map_names, flag_ids)
     rematches = load_rematches(root / "src" / "battle_setup.c")
+    rematch_trainers = load_rematch_trainers(root, trainer_ids)
+    berry_stage_hours = load_berry_stage_hours(root / "src" / "berry.c")
     fishing_spots = load_route119_fishing_spots(root)
     trainers = load_trainers(
         root / "src" / "data" / "trainers.h",
@@ -57,6 +59,8 @@ def build_knowledge(root: Path) -> dict[str, Any]:
     static_acquisitions = load_static_acquisitions(root, map_names)
     map_connections = load_map_connections(root, map_names)
     frontier_mons = load_frontier_mons(root, move_ids, item_ids)
+    frontier_brains = load_frontier_brains(root, move_ids, item_ids)
+    decorations = load_decorations(root)
     return {
         "schema_version": SCHEMA_VERSION,
         "source_revision": SOURCE_REVISION,
@@ -76,6 +80,8 @@ def build_knowledge(root: Path) -> dict[str, Any]:
         "route_trackers": route_trackers,
         "item_locations": item_locations,
         "rematches": rematches,
+        "rematch_trainers": rematch_trainers,
+        "berry_stage_hours": berry_stage_hours,
         "route119_fishing_spots": {
             f"{x},{y}": spot for (x, y), spot in fishing_spots.items()
         },
@@ -84,6 +90,8 @@ def build_knowledge(root: Path) -> dict[str, Any]:
         "static_acquisitions": static_acquisitions,
         "map_connections": map_connections,
         "frontier_mons": frontier_mons,
+        "frontier_brains": frontier_brains,
+        "decorations": decorations,
     }
 
 
@@ -414,6 +422,142 @@ def load_frontier_mons(
     return result
 
 
+def load_frontier_brains(
+    root: Path,
+    move_ids: dict[str, int],
+    item_ids: dict[str, int],
+) -> dict[str, Any]:
+    """Frontier Brain appearance thresholds and fixed teams per facility."""
+    source = (root / "src" / "frontier_util.c").read_text(encoding="utf-8")
+    nature_ids = parse_numeric_defines(root / "include" / "constants" / "pokemon.h")
+    max_iv = nature_ids.get("MAX_PER_STAT_IVS", 31)
+    streak_block = re.search(
+        r"sFrontierBrainStreakAppearances\[[^\]]*\]\[4\]\s*=\s*\{(.*?)\n\};",
+        source,
+        re.DOTALL,
+    )
+    team_block = re.search(
+        r"sFrontierBrainsMons\[\]\[2\]\[FRONTIER_PARTY_SIZE\]\s*=\s*\{(.*?)\n\};",
+        source,
+        re.DOTALL,
+    )
+    if streak_block is None or team_block is None:
+        raise ValueError("Frontier Brain tables were not found in frontier_util.c")
+    streaks = {
+        facility.lower(): [int(value) for value in values.split(",")]
+        for facility, values in re.findall(
+            r"\[FRONTIER_FACILITY_(\w+)\]\s*=\s*\{([^}]*)\}", streak_block.group(1)
+        )
+    }
+    facility_starts = list(
+        re.finditer(r"\[FRONTIER_FACILITY_(\w+)\]\s*=", team_block.group(1))
+    )
+    teams: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for index, match in enumerate(facility_starts):
+        end = (
+            facility_starts[index + 1].start()
+            if index + 1 < len(facility_starts)
+            else len(team_block.group(1))
+        )
+        body = team_block.group(1)[match.end() : end]
+        if "Pokémon are random" in body:
+            teams[match.group(1).lower()] = {"silver": [], "gold": [], "random": True}
+            continue
+        silver, _, gold = body.partition("// Gold Symbol.")
+        teams[match.group(1).lower()] = {
+            "silver": _brain_mons(silver, move_ids, item_ids, nature_ids, max_iv),
+            "gold": _brain_mons(gold, move_ids, item_ids, nature_ids, max_iv),
+            "random": False,
+        }
+    return {"streaks": streaks, "teams": teams}
+
+
+def _brain_mons(
+    text: str,
+    move_ids: dict[str, int],
+    item_ids: dict[str, int],
+    nature_ids: dict[str, int],
+    max_iv: int,
+) -> list[dict[str, Any]]:
+    mons = []
+    for entry in re.findall(r"\{\s*\.species\s*=.*?\n\s*\},", text, re.DOTALL):
+        iv_text = re.search(r"\.fixedIV\s*=\s*([A-Z_0-9]+)", entry)
+        evs = re.search(r"\.evs\s*=\s*\{([^}]*)\}", entry)
+        mons.append(
+            {
+                "species": constant_field(entry, "species", "SPECIES_") or "",
+                "item": item_ids.get(constant_field(entry, "heldItem", "ITEM_") or "", 0),
+                "nature": nature_ids.get(constant_field(entry, "nature", "NATURE_") or "", 0),
+                "iv": (
+                    int(iv_text.group(1))
+                    if iv_text and iv_text.group(1).isdigit()
+                    else max_iv
+                ),
+                "evs": [int(value) for value in evs.group(1).split(",")] if evs else [],
+                "moves": [
+                    move_ids.get(move, 0)
+                    for move in constant_list(entry, "moves", "MOVE_")
+                ],
+            }
+        )
+    return mons
+
+
+DECORATION_SOURCE_PATTERN = re.compile(
+    r"givedecoration\s+(DECOR_\w+)|adddecoration\s+(DECOR_\w+)"
+    r"|\.2byte\s+(DECOR_\w+)|setvar\s+VAR_0x\w+,\s*(DECOR_\w+)"
+)
+
+
+def display_map_label(map_name: str) -> str:
+    parts = []
+    for part in map_name.split("_"):
+        label = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=\D)(?=\d)", " ", part)
+        parts.append(label.replace("Pokemon", "Pokémon"))
+    return " · ".join(parts)
+
+
+def load_decorations(root: Path) -> dict[str, dict[str, Any]]:
+    """gDecorations by id with the maps whose scripts or shop tables offer each."""
+    constants = root / "include" / "constants"
+    decoration_ids = {
+        name: value
+        for name, value in parse_numeric_defines(constants / "decorations.h").items()
+        if name.startswith("DECOR_") and 0 < value <= 120
+    }
+    header = (root / "src" / "data" / "decoration" / "header.h").read_text(
+        encoding="utf-8"
+    )
+    entries = split_entries(header, "DECOR_")
+    sources: dict[str, set[str]] = {}
+    maps_root = root / "data" / "maps"
+    for path in sorted(maps_root.glob("*/scripts.inc")):
+        text = path.read_text(encoding="utf-8")
+        for match in DECORATION_SOURCE_PATTERN.finditer(text):
+            name = next(group for group in match.groups() if group)
+            sources.setdefault(name, set()).add(display_map_label(path.parent.name))
+    trader = (root / "src" / "trader.c").read_text(encoding="utf-8")
+    default_trades = re.search(
+        r"sDefaultTraderDecorations\[[^\]]*\]\s*=\s*\{(.*?)\};", trader, re.DOTALL
+    )
+    for name in re.findall(r"DECOR_\w+", default_trades.group(1) if default_trades else ""):
+        sources.setdefault(name, set()).add("Mauville Old Man · Trader")
+    result = {}
+    for name, decoration_id in sorted(decoration_ids.items(), key=lambda item: item[1]):
+        entry = entries.get(name, "")
+        label = re.search(r'\.name\s*=\s*_\("([^"]*)"\)', entry)
+        category = (constant_field(entry, "category", "DECORCAT_") or "").removeprefix(
+            "DECORCAT_"
+        )
+        result[str(decoration_id)] = {
+            "constant": name,
+            "name": label.group(1).title() if label else display_constant(name, "DECOR_"),
+            "category": category.lower(),
+            "sources": sorted(sources.get(name, ())),
+        }
+    return result
+
+
 def load_static_acquisitions(
     root: Path, map_names: tuple[str, ...]
 ) -> dict[str, list[dict[str, str]]]:
@@ -564,6 +708,36 @@ def load_rematches(path: Path) -> dict[str, list[list[Any]]]:
         normalized = re.sub(r"[^A-Z0-9]", "", map_name.upper())
         result.setdefault(normalized, []).append([index, display_constant(trainer, "")])
     return result
+
+
+def load_rematch_trainers(root: Path, trainer_ids: dict[str, int]) -> dict[str, Any]:
+    pattern = re.compile(
+        r"^\s*\[REMATCH_[A-Z0-9_]+\]\s*=\s*REMATCH\(([^\n]+),\s*MAP_[A-Z0-9_]+\),",
+        re.MULTILINE,
+    )
+    source = (root / "src" / "battle_setup.c").read_text(encoding="utf-8")
+    order = re.findall(
+        r"^\s*REMATCH_([A-Z0-9_]+),",
+        (root / "include" / "constants" / "rematches.h").read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    return {
+        "entries": [
+            [trainer_ids[name.strip()] for name in match.group(1).split(",")]
+            for match in pattern.finditer(source)
+        ],
+        "wally_index": order.index("WALLY_VR"),
+        "elite_four_index": order.index("SIDNEY"),
+    }
+
+
+def load_berry_stage_hours(path: Path) -> list[int]:
+    return [
+        int(hours)
+        for hours in re.findall(
+            r"\.stageDuration\s*=\s*(\d+)", path.read_text(encoding="utf-8")
+        )
+    ]
 
 
 def split_entries(text: str, prefix: str) -> dict[str, str]:

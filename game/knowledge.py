@@ -27,11 +27,11 @@ class EmeraldKnowledge:
             "flag_ids", "trainer_ids", "variable_ids", "species", "items", "moves",
             "route_trackers", "item_locations", "rematches", "trainers",
             "evolutions", "static_acquisitions",
-            "map_connections",
+            "map_connections", "frontier_brains", "decorations", "rematch_trainers",
         ):
             if not isinstance(document.get(key), dict):
                 raise ValueError(f"Emerald knowledge field {key!r} must be an object")
-        for key in ("type_chart", "frontier_mons"):
+        for key in ("type_chart", "frontier_mons", "berry_stage_hours"):
             if not isinstance(document.get(key), list):
                 raise ValueError(f"Emerald knowledge field {key!r} must be an array")
         return cls(document)

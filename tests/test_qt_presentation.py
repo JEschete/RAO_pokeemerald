@@ -183,7 +183,7 @@ def test_wild_battle_snapshot_materializes_only_keyed_urgent_sections(qtbot) -> 
     keys = [section.section.key for section in view.state.section_views]
     assert keys[0] == "battle"
     assert "wild-ivs" in keys
-    assert "catch-chances-0" in keys
+    assert "catch-chances" in keys
     assert len(keys) == len(set(keys))
     assert all(section.section.role == "urgent" for section in view.state.section_views)
     assert all(
