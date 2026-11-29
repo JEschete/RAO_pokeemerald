@@ -1,5 +1,6 @@
 import json
 import random
+import re
 import sys
 import tempfile
 import unittest
@@ -16,10 +17,13 @@ from game.assist_writer import (
     _discover_split,
 )
 from game.assists import (
+    DAY_WAIT_SECONDS,
+    OUTBREAKS,
     AssistController,
     AssistTables,
     age_clock,
     plan_berries,
+    pokenews_slot,
     rematch_updates,
 )
 from game.battle_view import MAIN_IN_BATTLE_ADDRESS, MAIN_IN_BATTLE_MASK
@@ -45,7 +49,16 @@ from game.overworld import (
     ITEM_POCKET_OFFSET,
     KEY_ITEM_POCKET_OFFSET,
 )
-from game.rtc_events import BERRY_TREES_OFFSET, BERRY_TREES_SIZE, LAST_TIME_UPDATE_OFFSET
+from game.rtc_events import (
+    BERRY_TREES_OFFSET,
+    BERRY_TREES_SIZE,
+    LAST_TIME_UPDATE_OFFSET,
+    LOCAL_TIME_ADDRESS,
+    LOCAL_TIME_OFFSET_OFFSET,
+    OUTBREAK_OFFSET,
+    OUTBREAK_SIZE,
+    POKENEWS_OFFSET,
+)
 from game.streak_keeper import (
     ACTIVE_FLAGS_OFFSET,
     SETTLE_SECONDS,
@@ -60,10 +73,41 @@ IWRAM_START = 0x03000000
 BLOCK_1 = 0x02010000
 BLOCK_2 = 0x02020000
 PYRAMID_MAP = (25, 44)
+POKEEMERALD_ROOT = Path(__file__).resolve().parents[1] / "decomp_reference" / "pokeemerald"
 KNOWLEDGE = EmeraldKnowledge.load(
     Path(game.__file__).resolve().parent / "data" / "emerald_knowledge.json"
 )
 TABLES = AssistTables.from_knowledge(KNOWLEDGE, frozenset({PYRAMID_MAP}))
+MAP_IDS = {
+    name: (group, number)
+    for group, group_name in enumerate(KNOWLEDGE["map_groups"]["group_order"])
+    for number, name in enumerate(KNOWLEDGE["map_groups"][group_name])
+}
+SLOT = {slot.key: slot for slot in SLOTS}
+# One run before each Brain, worked out from the decomp's battle and lobby scripts.
+SILVER_STREAKS = {
+    "tower-singles": 33,
+    "dome-singles": 4,
+    "palace-singles": 19,
+    "arena": 26,
+    "factory-singles": 19,
+    "pike": 26,
+    "pyramid": 14,
+}
+GOLD_STREAKS = {
+    "tower-singles": 68,
+    "dome-singles": 9,
+    "palace-singles": 40,
+    "arena": 54,
+    "factory-singles": 40,
+    "pike": 138,
+    "pyramid": 63,
+}
+FACILITIES = ("TOWER", "DOME", "PALACE", "ARENA", "FACTORY", "PIKE", "PYRAMID")
+FACTORY_RENTS = 0xDF6
+PYRAMID_BAG = 0xE2C
+# InitPyramidBagItems: one Hyper Potion (21) and one Ether (34).
+START_BAG = ((21, 34) + (0,) * 8, (1, 1) + (0,) * 8)
 
 
 class FlatRam:
@@ -177,7 +221,14 @@ class Rig:
         return int.from_bytes(self.ram.read_memory(BLOCK_2 + ACTIVE_FLAGS_OFFSET, 4), "little")
 
 
-FIELD, DAY, BERRIES, REMATCH, SOOT = 1, 0, 1, 2, 3
+FIELD, DAY, CLOCK, BERRIES, REMATCH, SOOT = 1, 0, 1, 2, 3, 4
+TV, LILYCOVE, OUTBREAK = 2, 2, 4
+OFFSET_CLOCK = BLOCK_2 + LOCAL_TIME_OFFSET_OFFSET
+BERRY_CLOCK = BLOCK_2 + LAST_TIME_UPDATE_OFFSET
+
+
+def clock(days: int, hours: int = 0, minutes: int = 0, seconds: int = 0) -> bytes:
+    return days.to_bytes(2, "little", signed=True) + bytes((hours, minutes, seconds)) + bytes(3)
 
 
 def trees(*entries: tuple[int, int, int]) -> bytes:
@@ -240,7 +291,14 @@ class AgeClockTests(unittest.TestCase):
 
         aged = age_clock(raw, 200)
 
-        self.assertEqual(aged, (9).to_bytes(2, "little") + bytes((23, 10)))
+        self.assertEqual(aged, (9).to_bytes(2, "little") + bytes((23, 10, 33)))
+
+    def test_a_clock_ahead_of_the_game_winds_back_from_the_game_time(self) -> None:
+        local = ((89 * 24 + 17) * 60 + 50) * 60
+
+        aged = age_clock(clock(100, 16, 27, 59), 460, local)
+
+        self.assertEqual(aged, clock(89, 10, 10)[:5])
 
     def test_refuses_to_go_before_the_epoch(self) -> None:
         raw = (0).to_bytes(2, "little") + bytes((0, 30, 0)) + bytes(3)
@@ -251,6 +309,33 @@ class AgeClockTests(unittest.TestCase):
     def test_rejects_impossible_clock_values(self) -> None:
         with self.assertRaises(ValueError):
             age_clock((1).to_bytes(2, "little") + bytes((99, 0, 0)) + bytes(3), 1)
+
+
+class PokeNewsTests(unittest.TestCase):
+    def test_a_kind_reuses_its_slot_before_taking_an_empty_one(self) -> None:
+        news = bytearray(64)
+        news[0:4] = bytes((1, 1, 2, 0))
+        news[8:12] = bytes((3, 1, 2, 0))
+
+        self.assertEqual(pokenews_slot(bytes(news), 3), 2)
+        self.assertEqual(pokenews_slot(bytes(news), 4), 1)
+        self.assertIsNone(pokenews_slot(bytes((1, 0, 0, 0)) * 16, 4))
+
+    def test_outbreak_table_matches_the_decomp(self) -> None:
+        source = (POKEEMERALD_ROOT / "src" / "tv.c").read_text(encoding="utf-8")
+        table = source.split("sPokeOutbreakSpeciesList[] = {", 1)[1].split("};", 1)[0]
+        entries = re.findall(
+            r"\.species = (\w+),\s*\.moves = \{([^}]*)\},\s*\.level = (\d+),"
+            r"\s*\.location = MAP_NUM\(MAP_(\w+)\)",
+            table,
+        )
+
+        decomp = [
+            (species, tuple(move.strip() for move in moves.split(",")), int(level), route.capitalize())
+            for species, moves, level, route in entries
+        ]
+        self.assertEqual(decomp, list(OUTBREAKS))
+        self.assertEqual(len(TABLES.outbreaks), len(OUTBREAKS))
 
 
 class RematchUpdateTests(unittest.TestCase):
@@ -659,9 +744,151 @@ class AssistControllerTests(unittest.TestCase):
 
         rig.controller.request("day")
         rig.tick()
-        rig.tick(31)
+        rig.tick(DAY_WAIT_SECONDS + 1)
 
-        self.assertIn("No clock tick", rig.detail(FIELD, DAY))
+        self.assertIn("No daily reset yet", rig.detail(FIELD, DAY))
+
+    def set_game_clock(self, local: bytes, days: int, berry: bytes) -> None:
+        rig = self.rig
+        rig.set_flag("FLAG_SYS_CLOCK_SET")
+        rig.set_var("VAR_DAYS", days)
+        rig.ram.poke(LOCAL_TIME_ADDRESS, local)
+        rig.ram.poke(OFFSET_CLOCK, clock(9740, seconds=40))
+        rig.ram.poke(BERRY_CLOCK, berry)
+
+    def clocks(self) -> tuple[bytes, bytes]:
+        read = self.rig.ram.read_memory
+        return read(OFFSET_CLOCK, 8), read(BERRY_CLOCK, 8)
+
+    def test_day_roll_steps_below_the_game_day_when_the_counter_ran_ahead(self) -> None:
+        rig = self.rig
+        self.set_game_clock(clock(89, 17, 50), 90, clock(100, 16, 27, 59))
+        self.assertEqual(rig.sections()[FIELD].rows[DAY].emphasis, "warning")
+
+        rig.controller.request("day")
+        rig.tick()
+
+        self.assertEqual(rig.var("VAR_DAYS"), 88)
+
+    def test_day_advance_moves_the_game_clock_and_keeps_berry_growth(self) -> None:
+        rig = self.rig
+        self.set_game_clock(clock(89, 17, 50), 89, clock(89, 17, 45, 30))
+
+        rig.controller.request("advance")
+        rig.tick()
+
+        self.assertEqual(self.clocks(), (clock(9739, seconds=40), clock(90, 17, 45, 30)))
+        self.assertEqual(rig.var("VAR_DAYS"), 89)
+        row = rig.sections()[FIELD].rows[CLOCK]
+        self.assertEqual(row.text, "Game clock · day 90 · 17:50")
+        self.assertIn("Game clock moved to day 90", row.detail)
+
+        rig.ram.poke(LOCAL_TIME_ADDRESS, clock(90, 17, 50, 5))
+        rig.set_var("VAR_DAYS", 90)
+        rig.tick()
+
+        self.assertIn("Daily reset ran · day counter 90", rig.detail(FIELD, CLOCK))
+
+    def test_day_advance_unsticks_clocks_that_ran_ahead_of_the_game(self) -> None:
+        rig = self.rig
+        self.set_game_clock(clock(89, 17, 50), 90, clock(100, 16, 27, 59))
+        self.assertIn("Berry trees paused until day 100 · 16:27", rig.detail(FIELD, CLOCK))
+
+        rig.controller.request("advance")
+        rig.tick()
+
+        self.assertEqual(rig.var("VAR_DAYS"), 89)
+        self.assertEqual(self.clocks(), (clock(9739, seconds=40), clock(90, 17, 50)))
+        field = rig.sections()[FIELD]
+        self.assertEqual(field.rows[DAY].emphasis, "")
+        self.assertNotIn("paused", field.rows[CLOCK].detail)
+
+    def test_stacked_day_advances_count_down_the_pacifidlog_tm(self) -> None:
+        rig = self.rig
+        self.set_game_clock(clock(89, 17, 50), 89, clock(89, 17, 45))
+        rig.set_flag("FLAG_RECEIVED_FANCLUB_TM_THIS_WEEK")
+        rig.set_var("VAR_PACIFIDLOG_TM_RECEIVED_DAY", 100)
+        self.assertIn("Pacifidlog TM in 18 days", rig.detail(FIELD, CLOCK))
+
+        for _ in range(18):
+            rig.controller.request("advance")
+            rig.tick()
+
+        self.assertEqual(self.clocks(), (clock(9722, seconds=40), clock(107, 17, 45)))
+        self.assertEqual(rig.var("VAR_DAYS"), 89)
+        self.assertIn("Pacifidlog TM ready", rig.detail(FIELD, CLOCK))
+
+    def test_day_advance_puts_earlier_writes_back_when_a_later_one_fails(self) -> None:
+        rig = self.rig
+        self.set_game_clock(clock(89, 17, 50), 90, clock(100, 16, 27, 59))
+        write_core = rig.process.write_core
+
+        def overwritten(address: int, data: bytes) -> None:
+            before = rig.ram.read_memory(address, len(data))
+            write_core(address, data)
+            if address == OFFSET_CLOCK:
+                rig.ram.poke(address, before)
+
+        with mock.patch.object(rig.process, "write_core", side_effect=overwritten):
+            rig.controller.request("advance")
+            rig.tick()
+
+        self.assertEqual(self.clocks(), (clock(9740, seconds=40), clock(100, 16, 27, 59)))
+        self.assertEqual(rig.var("VAR_DAYS"), 90)
+        days = rig.var_address("VAR_DAYS")
+        self.assertEqual(
+            [address for address, _ in rig.process.writes],
+            [BERRY_CLOCK, days, OFFSET_CLOCK, days, BERRY_CLOCK],
+        )
+        row = rig.sections()[FIELD].rows[CLOCK]
+        self.assertEqual(row.text, "Game clock · day 89 · 17:50")
+        self.assertIn("overwrote", row.detail)
+
+    def test_day_advance_follows_save_blocks_that_move_mid_write(self) -> None:
+        rig = self.rig
+        self.set_game_clock(clock(89, 17, 50), 89, clock(89, 17, 45, 30))
+        write_core = rig.process.write_core
+        shift = 0x40
+
+        def warp(address: int, data: bytes) -> None:
+            write_core(address, data)
+            if len(rig.process.writes) > 1:
+                return
+            # MoveSaveBlocks_ResetHeap copies both blocks by one shift.
+            for pointer, block, size in (
+                (SAVE_BLOCK_1_POINTER, BLOCK_1, 0x4000),
+                (SAVE_BLOCK_2_POINTER, BLOCK_2, 0x1000),
+            ):
+                rig.ram.poke(block + shift, rig.ram.read_memory(block, size))
+                rig.ram.poke(pointer, (block + shift).to_bytes(4, "little"))
+
+        with mock.patch.object(rig.process, "write_core", side_effect=warp):
+            rig.controller.request("advance")
+            rig.tick()
+
+        self.assertEqual(
+            [address for address, _ in rig.process.writes], [BERRY_CLOCK, BERRY_CLOCK + shift]
+        )
+        read = rig.ram.read_memory
+        self.assertEqual(read(OFFSET_CLOCK + shift, 8), clock(9740, seconds=40))
+        self.assertEqual(read(BERRY_CLOCK + shift, 8), clock(89, 17, 45, 30))
+        self.assertIn("press again", rig.detail(FIELD, CLOCK))
+
+    def test_day_advance_guards(self) -> None:
+        rig = self.rig
+        rig.ram.poke(LOCAL_TIME_ADDRESS, clock(89, 17, 50))
+        rig.controller.request("advance")
+        rig.tick()
+        self.assertIn("Set the in-game clock first", rig.detail(FIELD, CLOCK))
+
+        rig.set_flag("FLAG_SYS_CLOCK_SET")
+        rig.ram.poke(LOCAL_TIME_ADDRESS, bytes(8))
+        rig.controller.request("advance")
+        rig.tick()
+        row = rig.sections()[FIELD].rows[CLOCK]
+        self.assertEqual(row.text, "Game clock · not read yet")
+        self.assertIn("not read its clock", row.detail)
+        self.assertEqual(rig.process.writes, [])
 
     def test_day_roll_guards(self) -> None:
         rig = self.rig
@@ -760,6 +987,41 @@ class AssistControllerTests(unittest.TestCase):
         self.assertIn("Soot Sack", rig.detail(FIELD, SOOT))
         self.assertEqual(rig.process.writes, [])
 
+    def test_news_button_turns_the_event_on_in_its_game_slot(self) -> None:
+        rig = self.rig
+        rig.ram.poke(BLOCK_1 + POKENEWS_OFFSET, bytes((1, 1, 2, 0, 3, 1, 2, 0)))
+        self.assertEqual(rig.sections()[TV].rows[LILYCOVE].text, "Lilycove sale · in 2 days")
+
+        rig.controller.request("news_lilycove")
+        rig.tick()
+
+        self.assertEqual(rig.process.writes, [(BLOCK_1 + POKENEWS_OFFSET + 4, bytes((3, 2, 0, 0)))])
+        row = rig.sections()[TV].rows[LILYCOVE]
+        self.assertEqual(row.text, "Lilycove sale · on")
+        self.assertIn("next daily reset", row.detail)
+        self.assertIn("5F", row.detail)
+        rig.controller.request("news_lilycove")
+        rig.tick()
+        self.assertIn("already on", rig.detail(TV, LILYCOVE))
+        self.assertEqual(len(rig.process.writes), 1)
+
+    def test_outbreak_button_writes_the_tv_block_and_cycles(self) -> None:
+        rig = self.rig
+        address = BLOCK_1 + OUTBREAK_OFFSET
+
+        rig.controller.request("outbreak")
+        rig.tick()
+
+        seedot = bytes.fromhex("2a01 1100 0300 0000 7500 6a00 4900 0000 0032 0200")
+        self.assertEqual(rig.ram.read_memory(address, OUTBREAK_SIZE), seedot)
+        tv = rig.sections()[TV]
+        self.assertEqual(tv.rows[OUTBREAK].text, "Mass outbreak · Seedot · Route 102 · 2 days left")
+        self.assertEqual(tv.actions[-1].label, "Outbreak: Nuzleaf · Route 114")
+        for _ in OUTBREAKS:
+            rig.controller.request("outbreak")
+            rig.tick()
+        self.assertEqual(rig.ram.read_memory(address, OUTBREAK_SIZE), seedot)
+
     def test_pyramid_light_is_pinned_only_inside_the_pyramid(self) -> None:
         rig = self.rig
         rig.controller.toggle("pyramid")
@@ -847,6 +1109,233 @@ class AssistControllerTests(unittest.TestCase):
         rig.tick(5.0)
 
         self.assertEqual(rig.process.writes, [])
+        self.assertEqual(rig.detail(0, 0), "Watching win streaks")
+
+    def test_keeper_banks_in_a_battle_and_restores_after_it(self) -> None:
+        rig = self.rig
+        rig.poke_streak(0xCE0, 7)
+        rig.set_active_flags(1)
+        rig.set_battle(True)
+        rig.controller.toggle("keeper")
+        rig.tick()
+
+        self.assertIn(
+            "Battle Tower singles · Lv50 · 7 banked",
+            [row.text for row in rig.controller.frontier_section().rows],
+        )
+        self.assertEqual(rig.process.writes, [])
+
+        rig.set_battle(False)
+        rig.set_active_flags(0)
+        rig.tick()
+        rig.tick(2.0)
+
+        self.assertEqual(rig.active_flags(), 1)
+        self.assertEqual([address for address, _ in rig.process.writes], [BLOCK_2 + ACTIVE_FLAGS_OFFSET])
+
+    def test_forget_works_during_a_battle(self) -> None:
+        rig = self.rig
+        rig.set_flag("FLAG_SYS_CLOCK_SET")
+        rig.set_var("VAR_DAYS", 5)
+        rig.controller.toggle("keeper")
+        rig.poke_streak(0xCE0, 7)
+        rig.set_active_flags(1)
+        rig.tick()
+        rig.poke_streak(0xCE0, 0)
+        rig.set_active_flags(0)
+        rig.set_battle(True)
+
+        rig.controller.request("forget")
+        rig.controller.request("day")
+        rig.tick()
+
+        frontier = rig.controller.frontier_section()
+        self.assertFalse(any("banked" in row.text for row in frontier.rows))
+        self.assertEqual(frontier.rows[0].detail, "Banked streaks cleared")
+        self.assertIn("battle", rig.detail(FIELD, DAY))
+        self.assertEqual(rig.process.writes, [])
+
+    def pair(self, offset: int) -> tuple[int, int]:
+        read = self.rig.ram.read_memory
+        return tuple(int.from_bytes(read(BLOCK_2 + offset + level * 2, 2), "little") for level in (0, 1))
+
+    def streaks(self, key: str) -> tuple[int, int]:
+        return self.pair(SLOT[key].streak_offset)
+
+    def pyramid_bag(self, level: int) -> tuple[tuple[int, ...], tuple[int, ...]]:
+        read = self.rig.ram.read_memory
+        items = read(BLOCK_2 + PYRAMID_BAG + level * 20, 20)
+        return (
+            tuple(int.from_bytes(items[index : index + 2], "little") for index in range(0, 20, 2)),
+            tuple(read(BLOCK_2 + PYRAMID_BAG + 40 + level * 10, 10)),
+        )
+
+    def poke_pyramid_bag(self, level: int, items: tuple[int, ...], quantities: tuple[int, ...]) -> None:
+        self.rig.ram.poke(
+            BLOCK_2 + PYRAMID_BAG + level * 20, b"".join(item.to_bytes(2, "little") for item in items)
+        )
+        self.rig.ram.poke(BLOCK_2 + PYRAMID_BAG + 40 + level * 10, bytes(quantities))
+
+    def press_brains(self) -> str:
+        self.rig.controller.request("brains")
+        self.rig.tick()
+        return self.rig.controller.frontier_section().rows[1].detail
+
+    def test_brain_setter_puts_each_missing_silver_one_run_away(self) -> None:
+        rig = self.rig
+        rig.poke_streak(0xCE0, 34)
+        rig.poke_streak(0xCE2, 21)
+        rig.poke_streak(0xCE4, 9)
+        rig.set_active_flags(1 | 1 << 14)
+        rig.poke_streak(FACTORY_RENTS, 20)
+        rig.poke_streak(FACTORY_RENTS + 2, 7)
+        rig.poke_streak(FACTORY_RENTS + 4, 5)
+        self.poke_pyramid_bag(0, (13, 0, 44), (3, 0, 2))
+
+        detail = self.press_brains()
+
+        self.assertEqual(
+            {key: self.streaks(key) for key in SILVER_STREAKS},
+            {key: (value, value) for key, value in SILVER_STREAKS.items()},
+        )
+        bits = 1 << 14
+        for key in SILVER_STREAKS:
+            bits |= 3 << SLOT[key].active_bit
+        self.assertEqual(rig.active_flags(), bits)
+        # Arming a bit skips the lobby's own reset of the rentals and the bag.
+        self.assertEqual(self.pair(FACTORY_RENTS), (0, 0))
+        self.assertEqual(self.pair(FACTORY_RENTS + 4)[0], 5)
+        self.assertEqual(self.pyramid_bag(0), START_BAG)
+        self.assertEqual(self.pyramid_bag(1), START_BAG)
+        self.assertEqual(
+            {address for address, _ in rig.process.writes},
+            {
+                BLOCK_2 + SLOT[key].streak_offset + level * 2
+                for key in SILVER_STREAKS
+                for level in (0, 1)
+            }
+            | {BLOCK_2 + FACTORY_RENTS + level * 2 for level in (0, 1)}
+            | {BLOCK_2 + PYRAMID_BAG + offset for offset in (0, 20, 40, 50)}
+            | {BLOCK_2 + ACTIVE_FLAGS_OFFSET},
+        )
+        self.assertEqual(rig.process.writes[-1][0], BLOCK_2 + ACTIVE_FLAGS_OFFSET)
+        self.assertIn("Tower 33 · Anabel (Silver) is battle 2", detail)
+        self.assertIn("Dome 4 · Tucker (Silver) is the final of the next tournament", detail)
+        self.assertIn("Pike 26 · Lucy (Silver) is behind every door of the first room", detail)
+        self.assertIn("Pyramid 14 · Brandon (Silver) is on top, after 7 floors", detail)
+
+    def test_brain_setter_aims_for_gold_after_silver_and_skips_finished_facilities(self) -> None:
+        rig = self.rig
+        for facility in FACILITIES:
+            rig.set_flag(f"FLAG_SYS_{facility}_SILVER")
+        rig.set_flag("FLAG_SYS_PALACE_GOLD")
+        rig.poke_streak(0xDC8, 5)
+        # A run already under way keeps its rentals and bag.
+        rig.set_active_flags(1 << SLOT["factory-singles"].active_bit | 1 << SLOT["pyramid"].active_bit)
+        rig.poke_streak(FACTORY_RENTS, 20)
+        kept_bag = ((13, 44) + (0,) * 8, (3, 2) + (0,) * 8)
+        self.poke_pyramid_bag(0, *kept_bag)
+
+        detail = self.press_brains()
+
+        gold = {key: value for key, value in GOLD_STREAKS.items() if key != "palace-singles"}
+        self.assertEqual(
+            {key: self.streaks(key) for key in gold},
+            {key: (value, value) for key, value in gold.items()},
+        )
+        self.assertEqual(self.streaks("palace-singles"), (5, 0))
+        self.assertEqual(rig.active_flags() >> SLOT["palace-singles"].active_bit & 3, 0)
+        self.assertEqual(self.pair(FACTORY_RENTS), (20, 0))
+        self.assertFalse(
+            {BLOCK_2 + FACTORY_RENTS + level * 2 for level in (0, 1)}
+            & {address for address, _ in rig.process.writes}
+        )
+        self.assertEqual(self.pyramid_bag(0), kept_bag)
+        self.assertEqual(self.pyramid_bag(1), START_BAG)
+        self.assertIn("Tower 68 · Anabel (Gold) is battle 2", detail)
+        self.assertNotIn("Palace", detail)
+
+    def test_brain_setter_reports_when_nothing_is_left_to_write(self) -> None:
+        rig = self.rig
+        self.press_brains()
+        rig.process.writes.clear()
+
+        self.assertIn("Already set", self.press_brains())
+        self.assertEqual(rig.process.writes, [])
+
+        for facility in FACILITIES:
+            rig.set_flag(f"FLAG_SYS_{facility}_SILVER")
+            rig.set_flag(f"FLAG_SYS_{facility}_GOLD")
+        self.assertEqual(self.press_brains(), "Every Brain symbol is earned")
+        self.assertEqual(rig.process.writes, [])
+
+    def test_brain_setter_waits_for_challenges_lobbies_and_battles(self) -> None:
+        rig = self.rig
+        rig.ram.poke(BLOCK_2 + STATUS_OFFSET, b"\x01")
+        self.assertIn("Not during a Frontier challenge", self.press_brains())
+
+        rig.ram.poke(BLOCK_2 + STATUS_OFFSET, b"\x00")
+        rig.ram.poke(BLOCK_1 + 4, bytes(MAP_IDS["BattleFrontier_BattlePyramidFloor"]))
+        self.assertIn("Not during a Frontier challenge", self.press_brains())
+
+        rig.ram.poke(BLOCK_1 + 4, bytes(MAP_IDS["BattleFrontier_BattleTowerLobby"]))
+        rig.set_var("VAR_TEMP_CHALLENGE_STATUS", 3)
+        self.assertEqual(self.press_brains(), "Wait for the lobby to finish")
+
+        rig.set_var("VAR_TEMP_CHALLENGE_STATUS", 255)
+        rig.set_battle(True)
+        self.assertEqual(self.press_brains(), "Not while a battle is running")
+        self.assertEqual(rig.process.writes, [])
+
+        # Outside a lobby VAR_TEMP_0 is any map script's scratch variable.
+        rig.set_battle(False)
+        rig.ram.poke(BLOCK_1 + 4, bytes(MAP_IDS["BattleFrontier_OutsideWest"]))
+        rig.set_var("VAR_TEMP_CHALLENGE_STATUS", 3)
+        self.press_brains()
+        self.assertEqual(self.streaks("tower-singles"), (33, 33))
+
+    def test_brain_setter_puts_its_streaks_back_when_a_write_fails(self) -> None:
+        rig = self.rig
+        rig.poke_streak(0xCE0, 21)
+        rig.set_active_flags(1)
+        flags_address = BLOCK_2 + ACTIVE_FLAGS_OFFSET
+        write_core = rig.process.write_core
+
+        def overwritten(address: int, data: bytes) -> None:
+            before = rig.ram.read_memory(address, len(data))
+            write_core(address, data)
+            if address == flags_address:
+                rig.ram.poke(address, before)
+
+        with mock.patch.object(rig.process, "write_core", side_effect=overwritten):
+            detail = self.press_brains()
+
+        self.assertEqual(
+            {key: self.streaks(key) for key in SILVER_STREAKS},
+            {key: (21, 0) if key == "tower-singles" else (0, 0) for key in SILVER_STREAKS},
+        )
+        self.assertEqual(self.pyramid_bag(1), ((0,) * 10, (0,) * 10))
+        self.assertEqual(rig.active_flags(), 1)
+        self.assertIn("overwrote", detail)
+
+    def test_keeper_follows_the_brain_setter_instead_of_undoing_it(self) -> None:
+        rig = self.rig
+        rig.controller.toggle("keeper")
+        rig.poke_streak(0xCE0, 34)
+        rig.set_active_flags(1)
+        rig.tick()
+
+        self.press_brains()
+        writes = len(rig.process.writes)
+        rig.tick(SETTLE_SECONDS + 1)
+        rig.tick()
+
+        self.assertEqual(len(rig.process.writes), writes)
+        self.assertEqual(self.streaks("tower-singles"), (33, 33))
+        self.assertIn(
+            "Battle Tower singles · Lv50 · 33 banked",
+            [row.text for row in rig.controller.frontier_section().rows],
+        )
 
     def test_toggling_off_and_session_reset_stop_the_assists(self) -> None:
         rig = self.rig
@@ -858,17 +1347,29 @@ class AssistControllerTests(unittest.TestCase):
         self.assertEqual(rig.sections()[0].actions[0].label, "Streak keeper on")
 
     def test_sections_expose_the_buttons(self) -> None:
-        frontier, field = self.rig.sections()
+        frontier, field, tv = self.rig.sections()
 
         self.assertEqual(
             [action.label for action in frontier.actions],
-            ["Streak keeper on", "Pyramid light on", "Forget banked streaks"],
+            ["Streak keeper on", "Pyramid light on", "Forget banked streaks", "Set Brain streaks"],
         )
         self.assertEqual(
             [action.label for action in field.actions],
-            ["Roll day", "Ripen berries", "Charge rematches", "Grant soot"],
+            ["Roll day", "Advance day", "Ripen berries", "Charge rematches", "Grant soot"],
         )
-        self.assertTrue(all(action.command for action in frontier.actions + field.actions))
+        self.assertEqual(
+            [action.label for action in tv.actions],
+            [
+                "Slateport sale",
+                "Game Corner day",
+                "Lilycove sale",
+                "Blend Master",
+                "Outbreak: Seedot · Route 102",
+            ],
+        )
+        self.assertTrue(
+            all(action.command for action in frontier.actions + field.actions + tv.actions)
+        )
 
     def test_forget_button_clears_banked_streaks(self) -> None:
         rig = self.rig

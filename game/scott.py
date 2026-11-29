@@ -96,10 +96,11 @@ def evaluate_scott_meetings(
         battle_tent = UPCOMING
 
     # Talking removes Mossdeep Scott, which sets his hide flag; the Space Center
-    # battle (and Steven's Dive scene after it) set the same flag.
+    # battle (and Steven's Dive scene after it) set the same flag. The Rayquaza
+    # call clears FLAG_DEFEATED_MAGMA_SPACE_CENTER, so use Steven's house state.
     if not flag("FLAG_HIDE_MOSSDEEP_CITY_SCOTT"):
         mossdeep = AVAILABLE if flag("FLAG_VISITED_MOSSDEEP_CITY") else UPCOMING
-    elif flag("FLAG_DEFEATED_MAGMA_SPACE_CENTER"):
+    elif var("VAR_STEVENS_HOUSE_STATE") != 0:
         mossdeep = UNCERTAIN
     else:
         mossdeep = DONE

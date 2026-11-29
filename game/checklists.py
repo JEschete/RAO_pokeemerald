@@ -62,6 +62,7 @@ TENT_PRIZE_OFFSETS = {"verdanturf": 0, "fallarbor": 2, "slateport": 4}
 ACHIEVEMENTS = {
     57266: ("Home Away From Home", 5),
     537124: ("No Place like Home", 5),
+    537125: ("Gifted Kid", 10),
     537148: ("Furniture Collector", 50),
     537149: ("Fun Collector", 25),
     537150: ("Comfort Collector", 10),
@@ -112,6 +113,65 @@ TUTORS = (
     ("FLAG_MOVE_TUTOR_TAUGHT_DYNAMICPUNCH", "DynamicPunch", "Mossdeep City"),
     ("FLAG_MOVE_TUTOR_TAUGHT_DOUBLE_EDGE", "Double-Edge", "Sootopolis · Pokémon Center"),
     ("FLAG_MOVE_TUTOR_TAUGHT_EXPLOSION", "Explosion", "Pacifidlog · Pokémon Center"),
+)
+GIFTS = (
+    ("FLAG_RECEIVED_MIRACLE_SEED", "Miracle Seed", "Petalburg Woods · girl"),
+    ("FLAG_RECEIVED_TM_BULLET_SEED", "TM09 Bullet Seed", "Route 104 · boy below the flower shop"),
+    ("FLAG_RECEIVED_CHESTO_BERRY_ROUTE_104", "Chesto Berry", "Route 104 · woman near Rustboro"),
+    (
+        "FLAG_RECEIVED_WHITE_HERB",
+        "White Herb",
+        "Route 104 · florist outside the flower shop (appears once you have met the "
+        "shop owner and hold the Dynamo Badge)",
+    ),
+    ("FLAG_RECEIVED_PREMIER_BALL_RUSTBORO", "Premier Ball", "Rustboro · Flat2 2F, boy"),
+    (
+        "FLAG_RECEIVED_REPEAT_BALL",
+        "Repeat Ball",
+        "Route 116 · Devon employee by Rusturf Tunnel (after you deliver the Devon Goods)",
+    ),
+    ("FLAG_RECEIVED_SILK_SCARF", "Silk Scarf", "Dewford · House2, man"),
+    (
+        "FLAG_RECEIVED_TM_SLUDGE_BOMB",
+        "TM36 Sludge Bomb",
+        "Dewford · Hall, man (appears after you beat Norman)",
+    ),
+    ("FLAG_RECEIVED_SOFT_SAND", "Soft Sand", "Route 109 · girl on the beach"),
+    ("FLAG_RECEIVED_TM_TORMENT", "TM41 Torment", "Slateport · Battle Tent lobby"),
+    ("FLAG_RECEIVED_TM_THIEF", "TM46 Thief", "Slateport · Oceanic Museum 1F, Aqua grunt"),
+    (
+        "FLAG_RECEIVED_20_COINS",
+        "20 Coins",
+        "Mauville · Game Corner man (needs a Coin Case holding 0 coins)",
+    ),
+    ("FLAG_RECEIVED_STARTER_DOLL", "Starter doll", "Mauville · Game Corner girl (answer YES)"),
+    ("FLAG_RECEIVED_TM_ATTRACT", "TM45 Attract", "Verdanturf · Battle Tent lobby"),
+    ("FLAG_RECEIVED_TM_ROAR", "TM05 Roar", "Route 114 · gentleman near the Fossil Maniac's house"),
+    ("FLAG_RECEIVED_TM_DIG", "TM28 Dig", "Route 114 · Fossil Maniac's house"),
+    (
+        "FLAG_RECEIVED_SECRET_POWER",
+        "TM43 Secret Power",
+        "Route 111 · boy north of the desert (making a Secret Base also counts)",
+    ),
+    ("FLAG_RECEIVED_CHARCOAL", "Charcoal", "Lavaridge · Herb Shop, old man"),
+    (
+        "FLAG_RECEIVED_TM_GIGA_DRAIN",
+        "TM19 Giga Drain",
+        "Route 123 · girl at the east end (needs a Grass-type in the party)",
+    ),
+    ("FLAG_RECEIVED_TM_REST", "TM44 Rest", "Lilycove · House2, man"),
+    ("FLAG_RECEIVED_CLEANSE_TAG", "Cleanse Tag", "Mt. Pyre 1F · old woman"),
+    ("FLAG_RECEIVED_TM_SNATCH", "TM49 Snatch", "S.S. Tidal · cabins, man"),
+    ("FLAG_RECEIVED_SUN_STONE_MOSSDEEP", "Sun Stone", "Mossdeep · Space Center 1F, sailor"),
+    ("FLAG_RECEIVED_KINGS_ROCK", "King's Rock", "Mossdeep · boy by Steven's house (answer YES)"),
+    (
+        "FLAG_RECEIVED_FOCUS_BAND",
+        "Focus Band",
+        "Shoal Cave · low-tide lower room, Black Belt (enter at low tide: game clock "
+        "03:00–08:59 or 15:00–20:59)",
+    ),
+    ("FLAG_RECEIVED_TM_BRICK_BREAK", "TM31 Brick Break", "Sootopolis · House1, Black Belt"),
+    ("FLAG_RECEIVED_WAILMER_DOLL", "Wailmer Doll", "Sootopolis · House6, woman (answer YES)"),
 )
 WIFE_BERRIES = (
     ("FLAG_RECEIVED_SPELON_BERRY", "Spelon Berry", "Great Battle"),
@@ -437,6 +497,22 @@ class ChecklistBuilder:
                 len(TUTORS),
                 (537234,),
                 tuple(f"{name} — {place}" for name, place in tutors),
+            )
+        )
+        gifts = [
+            (name, place) for flag, name, place in GIFTS if not self._flag(flags, flag)
+        ]
+        goals.append(
+            Goal(
+                "NPC gift items",
+                len(GIFTS) - len(gifts),
+                len(GIFTS),
+                (537125,),
+                tuple(f"{name} — {place}" for name, place in gifts),
+                "Each NPC gives once; with a full bag the gift waits until you come "
+                "back with room.",
+                "The list is the achievement's own 27 gift flags; it unlocks when the "
+                "last one is set.",
             )
         )
         phrases = [

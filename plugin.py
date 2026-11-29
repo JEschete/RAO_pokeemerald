@@ -37,7 +37,9 @@ class PokeEmeraldPlugin:
             if context.ra_progress_provider is not None
             else None
         )
-        catalog, document = self._map_assets(decomp_root, context.state_directory)
+        catalog, document, images = self._map_assets(
+            decomp_root, context.state_directory
+        )
         icon_renderer = self._icon_renderer()
         icon_cache_directory = (
             context.state_directory
@@ -54,6 +56,7 @@ class PokeEmeraldPlugin:
             document,
             icon_renderer,
             icon_cache_directory,
+            map_images=images,
         )
 
     @staticmethod
@@ -68,14 +71,21 @@ class PokeEmeraldPlugin:
     @staticmethod
     def _map_assets(
         decomp_root: Path, state_directory: Path | None
-    ) -> tuple[EmeraldMapCatalog | None, MapDocument | None]:
+    ) -> tuple[
+        EmeraldMapCatalog | None, MapDocument | None, EmeraldMapImages | None
+    ]:
         """Maps are optional: a missing decomp, cache or Pillow just hides them."""
         if state_directory is None:
-            return None, None
+            return None, None, None
         try:
-            from .map_renderer import load_tileset, render_layout, render_region_map
+            from .map_renderer import (
+                load_palette,
+                load_tileset,
+                render_layout,
+                render_region_map,
+            )
         except ImportError:
-            return None, None
+            return None, None, None
         try:
             cache_directory = (
                 state_directory
@@ -89,12 +99,13 @@ class PokeEmeraldPlugin:
                 cache_directory,
                 load_tileset,
                 render_layout,
+                load_palette=load_palette,
             )
             layers = images.layers()
         except (OSError, ValueError, KeyError):
-            return None, None
+            return None, None, None
         if not layers:
-            return catalog, None
+            return catalog, None, None
         world = PokeEmeraldPlugin._world_layer(
             decomp_root,
             cache_directory,
@@ -102,8 +113,12 @@ class PokeEmeraldPlugin:
         )
         if world is not None:
             layers = (world,) + layers
-        return catalog, MapDocument(
-            "Pokemon Emerald", layers, MAP_KINDS + (KIND_REGION, KIND_CATCHABLE)
+        return (
+            catalog,
+            MapDocument(
+                "Pokemon Emerald", layers, MAP_KINDS + (KIND_REGION, KIND_CATCHABLE)
+            ),
+            images,
         )
 
     @staticmethod

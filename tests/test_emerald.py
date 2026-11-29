@@ -54,8 +54,12 @@ from game.rtc_events import (
     BERRY_TREES_OFFSET,
     BERRY_TREES_SIZE,
     LAST_TIME_UPDATE_OFFSET,
+    LOCAL_TIME_ADDRESS,
     OUTBREAK_OFFSET,
     OUTBREAK_SIZE,
+    POKENEWS_COUNT,
+    POKENEWS_OFFSET,
+    POKENEWS_SIZE,
     TIME_SIZE,
     VARS_OFFSET,
     VARS_START,
@@ -77,9 +81,14 @@ from game.frontier import FRONTIER_OFFSET, FRONTIER_SIZE
 from game.memory import SnapshotMemoryReader
 from game.overworld import KEY_ITEM_POCKET_OFFSET, KEY_ITEM_POCKET_SIZE
 from game.achievements import ACHIEVEMENT_TITLES
-from game.battle_view import BATTLE_TYPE_BATTLE_TOWER, BATTLE_TYPE_SAFARI
+from game.battle_view import (
+    BATTLE_TYPE_BATTLE_TOWER,
+    BATTLE_TYPE_PYRAMID,
+    BATTLE_TYPE_SAFARI,
+    BATTLE_TYPE_TRAINER,
+)
 from retroarch_overlay.core.retroachievements import RAProgress
-from retroarch_overlay.models import RetroArchStatus
+from retroarch_overlay.models import PanelSection, RetroArchStatus
 from retroarch_overlay.retroarch import RetroArchError
 
 
@@ -166,8 +175,10 @@ class FakeMemory:
         self.pokeblocks = bytes(POKEBLOCKS_SIZE)
         self.berry_trees = bytes(BERRY_TREES_SIZE)
         self.outbreak = bytes(OUTBREAK_SIZE)
+        self.pokenews = bytes(POKENEWS_COUNT * POKENEWS_SIZE)
         self.variables: dict[int, int] = {}
         self.last_time_update = bytes(TIME_SIZE)
+        self.local_time = bytes(TIME_SIZE)
         self.daycare = bytes(DAYCARE_SIZE)
         self.frontier = bytes(FRONTIER_SIZE)
         self.security_key = 0x1234
@@ -272,12 +283,19 @@ class FakeMemory:
             return self.berry_trees
         if (address, size) == (self.save_block_1 + OUTBREAK_OFFSET, OUTBREAK_SIZE):
             return self.outbreak
+        if (address, size) == (
+            self.save_block_1 + POKENEWS_OFFSET,
+            OUTBREAK_OFFSET + OUTBREAK_SIZE - POKENEWS_OFFSET,
+        ):
+            return self.pokenews + self.outbreak
         if (address, size) == (self.save_block_1 + DAYCARE_OFFSET, DAYCARE_SIZE):
             return self.daycare
         if (address, size) == (self.save_block_2 + FRONTIER_OFFSET, FRONTIER_SIZE):
             return self.frontier
         if (address, size) == (self.save_block_2 + LAST_TIME_UPDATE_OFFSET, TIME_SIZE):
             return self.last_time_update
+        if (address, size) == (LOCAL_TIME_ADDRESS, TIME_SIZE):
+            return self.local_time
         variable_start = self.save_block_1 + VARS_OFFSET
         if (
             variable_start <= address
@@ -588,12 +606,61 @@ class EmeraldAdapterTests(unittest.TestCase):
         )
         self.assertEqual(updated_section.rows[0].text, "Current rate · 10×")
 
+    def test_stat_stage_buttons_carry_into_battle_until_deactivated(self) -> None:
+        adapter = EmeraldAdapter(POKEEMERALD_ROOT)
+        map_group, map_number = adapter.map_ids["MAP_ROUTE101"]
+
+        def stat_stages(memory: FakeMemory) -> PanelSection:
+            return next(
+                section
+                for section in adapter.snapshot(memory).sections
+                if section.key == "battle-stat-stages"
+            )
+
+        overworld = stat_stages(FakeMemory(map_group, map_number))
+        self.assertEqual(
+            tuple(action.label for action in overworld.actions),
+            ("Set off", "Set ±2", "Set ±4", "Set ±6"),
+        )
+        command = overworld.actions[-1].command
+        assert command is not None
+        command()
+
+        battle_mons = bytearray(self._wild_battle_mons())
+        battle_mons[0:2] = adapter._species_ids["SPECIES_TREECKO"].to_bytes(2, "little")
+        battle_mons[0x28:0x2A] = (10).to_bytes(2, "little")
+        battle_mons[0x2A] = 5
+        battle_mons[0x2C:0x2E] = (10).to_bytes(2, "little")
+        for battler in (0, 1):
+            stages = battler * BATTLE_MON_SIZE + 0x18
+            battle_mons[stages : stages + 8] = bytes((6,) * 8)
+        battle = stat_stages(
+            FakeMemory(map_group, map_number, battle_mons=bytes(battle_mons))
+        )
+        self.assertEqual(
+            [(row.text, row.emphasis) for row in battle.rows],
+            [
+                ("Current · ±6", "success"),
+                ("You · Treecko", "warning"),
+                ("Foe · Zigzagoon", "warning"),
+            ],
+        )
+
+        adapter.deactivate()
+        self.assertEqual(
+            stat_stages(FakeMemory(map_group, map_number)).rows[0].text,
+            "Current · Off",
+        )
+
     def test_assist_sections_are_listed_and_their_buttons_toggle(self) -> None:
-        snapshot = self.adapter.snapshot(FakeMemory(1, 2))
+        memory = FakeMemory(1, 2)
+        memory.pokenews = bytes((3, 2, 0, 0)) + bytes(memory.pokenews[4:])
+        snapshot = self.adapter.snapshot(memory)
         sections = {section.key: section for section in snapshot.sections}
 
         self.assertIn("frontier-assists", sections)
         self.assertIn("field-assists", sections)
+        self.assertIn("Lilycove sale · on", [row.text for row in sections["tv-assists"].rows])
         sections["frontier-assists"].actions[0].command()
         updated = self.adapter.snapshot(FakeMemory(1, 2))
         frontier = next(
@@ -1058,6 +1125,7 @@ class EmeraldAdapterTests(unittest.TestCase):
                 "Wild IVs · Zigzagoon",
                 "Catch chances",
                 "Battle EXP multiplier",
+                "Battle stat stages",
             ),
         )
         self.assertIn("Speed", snapshot.sections[1].rows[0].text)
@@ -1129,6 +1197,43 @@ class EmeraldAdapterTests(unittest.TestCase):
             "Rewards if defeated", {section.title for section in snapshot.sections}
         )
 
+    def test_frontier_battles_keep_the_frontier_assists_reachable(self) -> None:
+        adapter = EmeraldAdapter(POKEEMERALD_ROOT)
+        map_group, map_number = adapter.map_ids["MAP_ROUTE101"]
+
+        def battle_sections(flags: int) -> dict:
+            snapshot = adapter.snapshot(
+                FakeMemory(
+                    map_group,
+                    map_number,
+                    battle_mons=self._wild_battle_mons(),
+                    battle_flags=flags,
+                )
+            )
+            return {section.key: section for section in snapshot.sections}
+
+        tower = BATTLE_TYPE_TRAINER | BATTLE_TYPE_BATTLE_TOWER
+        self.assertNotIn("frontier-assists", battle_sections(BATTLE_TYPE_TRAINER))
+        for flags in (tower, BATTLE_TYPE_PYRAMID):
+            with self.subTest(flags=hex(flags)):
+                sections = battle_sections(flags)
+                self.assertNotIn("field-assists", sections)
+                self.assertEqual(
+                    [action.label for action in sections["frontier-assists"].actions],
+                    [
+                        "Streak keeper on",
+                        "Pyramid light on",
+                        "Forget banked streaks",
+                        "Set Brain streaks",
+                    ],
+                )
+
+        battle_sections(tower)["frontier-assists"].actions[0].command()
+        self.assertEqual(
+            battle_sections(tower)["frontier-assists"].actions[0].label,
+            "Streak keeper off",
+        )
+
     def test_safari_battle_omits_normal_bag_ball_advice(self) -> None:
         map_group, map_number = self.adapter.map_ids["MAP_ROUTE101"]
 
@@ -1163,7 +1268,12 @@ class EmeraldAdapterTests(unittest.TestCase):
         self.assertIn("FNT", snapshot.sections[0].rows[1].text)
         self.assertEqual(
             tuple(section.title for section in snapshot.sections),
-            ("Battle", "Rewards if defeated", "Battle EXP multiplier"),
+            (
+                "Battle",
+                "Rewards if defeated",
+                "Battle EXP multiplier",
+                "Battle stat stages",
+            ),
         )
 
     def test_battle_uses_runtime_enemy_team_and_projects_party_rewards(self) -> None:

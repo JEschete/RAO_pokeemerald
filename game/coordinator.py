@@ -21,7 +21,7 @@ from retroarch_overlay.models import (
 )
 from retroarch_overlay.retroarch import RetroArchError
 
-from .battle_view import BattleSnapshotBuilder
+from .battle_view import BattleSnapshotBuilder, frontier_battle
 from .assists import AssistController
 from .checklists import ChecklistBuilder
 from .contest import POKEBLOCKS_SIZE, decode_pokeblocks
@@ -41,7 +41,7 @@ from .pickup import PickupWatcher
 from .repel import repel_section
 from .wildiv import WildScout, build_family_map
 from .legendary import LegendaryDashboard
-from .mapdata import EmeraldMapCatalog
+from .mapdata import EmeraldMapCatalog, EmeraldMapImages
 from .mapoverlays import EmeraldOverlayBuilder, feebas_waypoints, flag_is_set
 from .worldmap import (
     catchable_waypoints,
@@ -85,10 +85,12 @@ from .overworld import (
 from .poc import PocPlanner
 from .poc_windows import load_windows
 from .presenter import EmeraldPresenter
+from .pyramid import PyramidFloorMap
 from .roamer import RoamerTracker
 from .rtc_events import RtcEventDashboard
 from .scott import ScottDashboard
 from .state import PokemonState, decode_party
+from .stat_stages import StatStageController
 from .text import display_constant_with_numbers as _display_constant
 from .text import normalize_map_name as _normalize_map_name
 from .tracker import BattleParticipationTracker, TrainingAreaTracker
@@ -134,6 +136,7 @@ class EmeraldAdapter:
         map_document: MapDocument | None = None,
         icon_renderer=None,
         icon_cache_directory: Path | None = None,
+        map_images: EmeraldMapImages | None = None,
     ) -> None:
         self._account_progress = account_progress
         self._map_catalog = map_catalog
@@ -141,6 +144,21 @@ class EmeraldAdapter:
         self._map_overlays = (
             EmeraldOverlayBuilder(map_catalog) if map_catalog is not None else None
         )
+        self._pyramid_map: PyramidFloorMap | None = None
+        self._pyramid_error = ""
+        if (
+            map_catalog is not None
+            and map_document is not None
+            and map_images is not None
+        ):
+            try:
+                self._pyramid_map = PyramidFloorMap(
+                    map_catalog, map_images, map_document
+                )
+            except ValueError:
+                LOGGER.exception("Battle Pyramid floor map unavailable")
+            else:
+                self._map_document = self._pyramid_map.document
         self._region_sections: dict = {}
         self._section_positions: dict = {}
         self._section_cells: dict = {}
@@ -215,6 +233,7 @@ class EmeraldAdapter:
         self._species_by_id = {
             value: name for name, value in self._species_ids.items()
         }
+        self._stat_stages = StatStageController(self._species_by_id)
         self._species_info = knowledge["species"]
         self._catch_rates = {
             name: int(values["catch_rate"])
@@ -439,9 +458,11 @@ class EmeraldAdapter:
         self._rom_validated = False
         self.reset_session()
         self._exp_multiplier.reset_runtime(reset_rate=True)
+        self._stat_stages.reset_runtime(reset_level=True)
 
     def capture(self, memory: MemoryReader) -> None:
         self._exp_multiplier.capture(memory)
+        self._stat_stages.capture(memory)
         self._assists.capture(memory)
 
     def reset_session(self) -> None:
@@ -450,6 +471,7 @@ class EmeraldAdapter:
         self._battle_tracker.end()
         self._battle_builder.reset_session()
         self._exp_multiplier.reset_runtime()
+        self._stat_stages.reset_runtime()
         self._assists.reset_session()
         self._training_tracker.reset_session()
         self._hunt_tracker.reset_session()
@@ -594,6 +616,9 @@ class EmeraldAdapter:
         self._defer_effect(
             lambda: self._record_journal_events(caught_flags, event_flags)
         )
+        self._update_pyramid_map(
+            memory, save_block_1, save_block_2, map_group, map_number
+        )
         map_position = self._map_position(memory, save_block_1, map_group, map_number)
         map_overlays = self._map_marker_overlays(
             memory, save_block_1, map_group, map_number, event_flags, caught_flags
@@ -609,9 +634,21 @@ class EmeraldAdapter:
             self._current_party,
         )
         if battle is not None:
+            battle_sections = battle.sections
+            if frontier_battle(memory):
+                # The streak keeper's switches stay reachable through a Frontier battle.
+                battle_sections += self._safe_optional_sections(
+                    "Assists", "assists", lambda: (self._assists.frontier_section(),)
+                )
             return replace(
                 battle,
-                sections=battle.sections + (self._exp_multiplier_section(),),
+                sections=battle_sections
+                + (self._exp_multiplier_section(),)
+                + self._safe_optional_sections(
+                    "Battle stat stages",
+                    "battle-stat-stages",
+                    lambda: (self._stat_stages.section(memory),),
+                ),
                 map_position=map_position,
                 map_document=self._map_document,
                 map_overlays=map_overlays,
@@ -720,6 +757,7 @@ class EmeraldAdapter:
             )
         )
         sections.append(self._exp_multiplier_section())
+        sections.append(self._stat_stages.section())
         sections.extend(
             self._safe_optional_sections(
                 "Collections",
@@ -782,13 +820,40 @@ class EmeraldAdapter:
         # gObjectEvents coordinates which include the 7-tile border.
         x = int.from_bytes(position[0:2], "little", signed=True)
         y = int.from_bytes(position[2:4], "little", signed=True)
-        layout = self._map_catalog.layout(entry.layout_id)
-        if layout is not None and not (
-            0 <= x < layout.width and 0 <= y < layout.height
-        ):
+        size = None
+        if self._pyramid_map is not None:
+            x, y = self._pyramid_map.hero_position(entry.key, x, y)
+            size = self._pyramid_map.size(entry.key)
+        if size is None:
+            layout = self._map_catalog.layout(entry.layout_id)
+            size = (layout.width, layout.height) if layout is not None else None
+        if size is not None and not (0 <= x < size[0] and 0 <= y < size[1]):
             # Out-of-range coordinates would wrap to the far edge of the map.
             return None
         return MapPosition("Hoenn", entry.numeric_id, x, y)
+
+    def _update_pyramid_map(
+        self,
+        memory: MemoryReader,
+        save_block_1: int,
+        save_block_2: int,
+        map_group: int,
+        map_number: int,
+    ) -> None:
+        if self._pyramid_map is None or not self._pyramid_map.handles(
+            map_group, map_number
+        ):
+            return
+        try:
+            self._pyramid_map.update(memory, save_block_1, save_block_2)
+        except OPTIONAL_FEATURE_ERRORS as error:
+            # The map keeps the last good floor; log each distinct failure once.
+            if str(error) != self._pyramid_error:
+                self._pyramid_error = str(error)
+                LOGGER.exception("Battle Pyramid floor map unavailable")
+        else:
+            self._pyramid_error = ""
+        self._map_document = self._pyramid_map.document
 
     def _map_type(self, map_group: int, map_number: int) -> str:
         if self._map_catalog is None:
@@ -826,6 +891,9 @@ class EmeraldAdapter:
                     self._overworld.fishing_spots, feebas_spot_ids(seed)
                 )
         overlays = self._map_overlays.overlays(event_flags, feebas, key)
+        floor = self._pyramid_map.overlay if self._pyramid_map is not None else None
+        if floor is not None:
+            overlays += (floor,)
         world = self._world_overlay(event_flags, caught_flags)
         return overlays + world if world else overlays
 

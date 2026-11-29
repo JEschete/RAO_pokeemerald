@@ -651,7 +651,12 @@ class EmeraldMapCatalog:
         y = int(event.get("y", 0))
         script = str(event.get("script", ""))
         graphics = str(event.get("graphics_id", ""))
-        if str(event.get("trainer_type", "TRAINER_TYPE_NONE")) != "TRAINER_TYPE_NONE":
+        # Talk-to trainers (Gym Leaders, post-game Wally) have no sight line,
+        # so TRAINER_TYPE_NONE alone doesn't rule out a battle script.
+        sight_trainer = (
+            str(event.get("trainer_type", "TRAINER_TYPE_NONE")) != "TRAINER_TYPE_NONE"
+        )
+        if sight_trainer or script in trainers:
             constant = trainers.get(script, "")
             trainer_id = self._trainer_ids.get(constant)
             ladder = self._ladders.get(constant, ())
@@ -758,12 +763,14 @@ class EmeraldMapImages:
         cache_directory: Path,
         load_tileset,
         render_layout,
+        load_palette=None,
     ) -> None:
         self._catalog = catalog
         self._root = decomp_root
         self._cache = cache_directory
         self._load_tileset = load_tileset
         self._render_layout = render_layout
+        self._load_palette = load_palette
         self._tilesets: dict[str, object] = {}
 
     def _tileset(self, label: str):
@@ -773,24 +780,67 @@ class EmeraldMapImages:
             )
         return self._tilesets[label]
 
-    def image_path(self, layout_id: str) -> Path:
-        name = layout_id.removeprefix("LAYOUT_").lower()
-        return self._cache / "maps" / f"{name}.png"
-
-    def render(self, layout_id: str) -> Path:
+    def _spec(self, layout_id: str) -> LayoutSpec:
         spec = self._catalog.layout(layout_id)
         if spec is None:
             raise ValueError(f"Unknown Emerald layout: {layout_id}")
+        return spec
+
+    def named_image_path(self, name: str) -> Path:
+        return self._cache / "maps" / f"{name}.png"
+
+    def image_path(self, layout_id: str) -> Path:
+        return self.named_image_path(layout_id.removeprefix("LAYOUT_").lower())
+
+    def blockdata(self, layout_id: str) -> bytes:
+        return (self._root / self._spec(layout_id).blockdata).read_bytes()
+
+    def palette(self, relative_path: str) -> tuple[tuple[int, int, int], ...]:
+        if self._load_palette is None:
+            raise ValueError("Emerald palettes need the map renderer")
+        return self._load_palette(self._root / relative_path)
+
+    def render(self, layout_id: str) -> Path:
+        spec = self._spec(layout_id)
         output = self.image_path(layout_id)
         if output.is_file():
             return output
-        blocks = (self._root / spec.blockdata).read_bytes()
         return self._render_layout(
-            blocks,
+            self.blockdata(layout_id),
             spec.width,
             spec.height,
             self._tileset(spec.primary),
             self._tileset(spec.secondary),
+            output,
+        )
+
+    def render_blocks(
+        self,
+        name: str,
+        blocks: bytes,
+        width: int,
+        height: int,
+        layout_id: str,
+        secondary_palettes: dict[int, tuple[tuple[int, int, int], ...]] | None = None,
+    ) -> Path:
+        """Render generated blockdata with a layout's tilesets, swapping in the
+        palettes the game loads into the secondary slots at runtime."""
+        spec = self._spec(layout_id)
+        output = self.named_image_path(name)
+        if output.is_file():
+            return output
+        secondary = self._tileset(spec.secondary)
+        if secondary_palettes:
+            palettes = list(secondary.palettes)
+            for slot, colors in secondary_palettes.items():
+                palettes[slot] = tuple(colors)
+            secondary = replace(secondary, palettes=tuple(palettes))
+        return self._render_layout(
+            blocks,
+            width,
+            height,
+            self._tileset(spec.primary),
+            secondary,
             output,
         )
 

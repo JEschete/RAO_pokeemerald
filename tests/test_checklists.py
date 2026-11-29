@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,7 @@ from game.checklists import (
     CONTEST_WINNERS_OFFSET,
     DAILY_BERRY_GIFTS,
     FRONTIER_TENT_PRIZES_OFFSET,
+    GIFTS,
     ROOM_DECORATIONS_OFFSET,
     TRAINER_HILL_TIMES_OFFSET,
     ChecklistBuilder,
@@ -26,6 +28,11 @@ from game.state import PokemonState
 SAVE_BLOCK_1 = 0x02010000
 SAVE_BLOCK_2 = 0x02020000
 TRAINER_ID = 0x12345678
+FLAG_IDS = json.loads(
+    (Path(__file__).resolve().parents[1] / "game" / "data" / "emerald_knowledge.json").read_text(
+        encoding="utf-8"
+    )
+)["flag_ids"]
 
 
 def mon(**overrides) -> PokemonState:
@@ -265,6 +272,24 @@ class ChecklistBuilderTests(unittest.TestCase):
 
         self.assertEqual(count(first), f"Daily berry gifts seen 1/{len(DAILY_BERRY_GIFTS)}")
         self.assertEqual(count(later), f"Daily berry gifts seen 1/{len(DAILY_BERRY_GIFTS)}")
+
+    def test_gift_goal_counts_the_achievement_flags_and_names_the_giver(self) -> None:
+        self.builder._flag_ids = {flag: int(FLAG_IDS[flag]) for flag, _, _ in GIFTS}
+        received = bytearray(0x200)
+        for flag, _, _ in GIFTS[1:]:
+            flag_id = self.builder._flag_ids[flag]
+            received[flag_id // 8] |= 1 << (flag_id % 8)
+
+        built = self.sections(flags=bytes(received))
+        row = next(
+            row for row in built["collection-goals"].rows if row.text.startswith("NPC gift")
+        )
+        details = [row.text for row in built["collection-goals"].actions[0].rows]
+
+        self.assertEqual((row.text, row.detail), ("NPC gift items 26/27", "Miracle Seed"))
+        self.assertIn("NPC gift items 26/27 · Gifted Kid (10 pts)", details)
+        self.assertIn("Miracle Seed — Petalburg Woods · girl", details)
+        self.assertFalse(any(line.startswith("Wailmer Doll") for line in details))
 
 
 if __name__ == "__main__":

@@ -47,6 +47,7 @@ BATTLE_TYPE_LINK = 1 << 1
 BATTLE_TYPE_TRAINER = 1 << 3
 BATTLE_TYPE_SAFARI = 1 << 7
 BATTLE_TYPE_BATTLE_TOWER = 1 << 8
+BATTLE_TYPE_WALLY_TUTORIAL = 1 << 9
 BATTLE_TYPE_EREADER_TRAINER = 1 << 11
 BATTLE_TYPE_LEGENDARY = 1 << 13
 BATTLE_TYPE_DOME = 1 << 16
@@ -56,6 +57,7 @@ BATTLE_TYPE_FACTORY = 1 << 19
 BATTLE_TYPE_PIKE = 1 << 20
 BATTLE_TYPE_PYRAMID = 1 << 21
 BATTLE_TYPE_INGAME_PARTNER = 1 << 22
+BATTLE_TYPE_RECORDED = 1 << 24
 BATTLE_TYPE_RECORDED_LINK = 1 << 25
 BATTLE_TYPE_TRAINER_HILL = 1 << 26
 BATTLE_TYPE_FRONTIER = (
@@ -103,6 +105,12 @@ TYPE_NAMES = (
     "Ghost", "Steel", "Mystery", "Fire", "Water", "Grass", "Electric",
     "Psychic", "Ice", "Dragon", "Dark",
 )
+
+
+def frontier_battle(memory: MemoryReader) -> bool:
+    """Whether gBattleTypeFlags marks a Battle Frontier (or Battle Tent) battle."""
+    flags = memory.read_memory(BATTLE_TYPE_FLAGS_ADDRESS, 4)
+    return len(flags) == 4 and bool(int.from_bytes(flags, "little") & BATTLE_TYPE_FRONTIER)
 
 
 class BattleSnapshotBuilder:

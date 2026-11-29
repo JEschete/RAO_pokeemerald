@@ -326,6 +326,16 @@ class CatalogTests(unittest.TestCase):
         )
         self.assertEqual(greg.flag, TRAINER_FLAGS_START + 619)
 
+    def test_talk_to_trainers_without_a_sight_line_get_markers(self) -> None:
+        entry = next(
+            item for item in self.catalog.entries if item.name == "VictoryRoad_1F"
+        )
+        markers = {(marker.x, marker.y): marker for marker in entry.markers}
+        # Post-game Wally at the exit uses TRAINER_TYPE_NONE + trainerbattle_single.
+        wally = markers[(31, 9)]
+        self.assertEqual(wally.title, "Wally Vr 2")
+        self.assertEqual(wally.flag, TRAINER_FLAGS_START + 657)
+
     def test_every_trainer_marker_resolves_a_flag(self) -> None:
         unresolved = [
             (entry.name, marker.title)
