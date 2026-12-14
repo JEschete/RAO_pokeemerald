@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import ctypes
 import sys
 import threading
 import time
-from ctypes import wintypes
 from dataclasses import dataclass
 from typing import Protocol
 
+from retroarch_overlay import process_memory as win32
 from retroarch_overlay.core.contracts import MemoryReader
 from retroarch_overlay.retroarch import RetroArchError
 
@@ -463,67 +462,6 @@ def _core_memory_offset(address: int, size: int) -> int:
     raise ValueError(f"Address 0x{address:08X} is outside Emerald RAM")
 
 
-def _retroarch_processes() -> tuple[tuple[int, str], ...]:
-    if sys.platform != "win32":
-        raise ExpMultiplierError("Windows process enumeration is unavailable")
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    create_snapshot = kernel32.CreateToolhelp32Snapshot
-    create_snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
-    create_snapshot.restype = wintypes.HANDLE
-    snapshot = create_snapshot(0x00000002, 0)
-    if not snapshot or snapshot == ctypes.c_void_p(-1).value:
-        raise ctypes.WinError(ctypes.get_last_error())
-    try:
-        entry = _ProcessEntry32()
-        entry.dwSize = ctypes.sizeof(entry)
-        processes = []
-        process32_first = kernel32.Process32FirstW
-        process32_next = kernel32.Process32NextW
-        process32_first.argtypes = [wintypes.HANDLE, ctypes.POINTER(_ProcessEntry32)]
-        process32_first.restype = wintypes.BOOL
-        process32_next.argtypes = [wintypes.HANDLE, ctypes.POINTER(_ProcessEntry32)]
-        process32_next.restype = wintypes.BOOL
-        if not process32_first(snapshot, ctypes.byref(entry)):
-            raise ctypes.WinError(ctypes.get_last_error())
-        while True:
-            name = entry.szExeFile.casefold()
-            if name == "retroarch.exe":
-                processes.append((int(entry.th32ProcessID), entry.szExeFile))
-            if not process32_next(snapshot, ctypes.byref(entry)):
-                break
-        return tuple(processes)
-    finally:
-        _close_handle(snapshot)
-
-
-class _ProcessEntry32(ctypes.Structure):
-    _fields_ = [
-        ("dwSize", wintypes.DWORD),
-        ("cntUsage", wintypes.DWORD),
-        ("th32ProcessID", wintypes.DWORD),
-        ("th32DefaultHeapID", ctypes.c_size_t),
-        ("th32ModuleID", wintypes.DWORD),
-        ("cntThreads", wintypes.DWORD),
-        ("th32ParentProcessID", wintypes.DWORD),
-        ("pcPriClassBase", wintypes.LONG),
-        ("dwFlags", wintypes.DWORD),
-        ("szExeFile", wintypes.WCHAR * 260),
-    ]
-
-
-class _MemoryBasicInformation(ctypes.Structure):
-    _fields_ = [
-        ("BaseAddress", ctypes.c_void_p),
-        ("AllocationBase", ctypes.c_void_p),
-        ("AllocationProtect", wintypes.DWORD),
-        ("PartitionId", wintypes.WORD),
-        ("RegionSize", ctypes.c_size_t),
-        ("State", wintypes.DWORD),
-        ("Protect", wintypes.DWORD),
-        ("Type", wintypes.DWORD),
-    ]
-
-
 @dataclass(frozen=True)
 class _RamBlock:
     handle: int
@@ -571,115 +509,38 @@ def _score_ram_block(
     return considered, matched
 
 
-def _ram_block_bases(handle: int) -> tuple[int, ...]:
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    virtual_query = kernel32.VirtualQueryEx
-    virtual_query.argtypes = [
-        wintypes.HANDLE,
-        ctypes.c_void_p,
-        ctypes.POINTER(_MemoryBasicInformation),
-        ctypes.c_size_t,
-    ]
-    virtual_query.restype = ctypes.c_size_t
+# ---- Win32 (the host's shared layer) -----------------------------------------
+# Wrapped so that every failure here stays an ExpMultiplierError, as callers expect.
 
-    bases: list[int] = []
-    address = 0x10000
-    while address < 0x00007FFFFFFFFFFF:
-        information = _MemoryBasicInformation()
-        size = virtual_query(
-            handle,
-            ctypes.c_void_p(address),
-            ctypes.byref(information),
-            ctypes.sizeof(information),
-        )
-        if not size:
-            break
-        region_base = int(information.BaseAddress or 0)
-        region_size = int(information.RegionSize)
-        if (
-            information.State == 0x1000
-            and information.Type == 0x20000
-            and not information.Protect & (0x01 | 0x100)
-            and PROCESS_RAM_SIZE <= region_size <= PROCESS_RAM_MAX_REGION
-        ):
-            bases.append(region_base)
-        next_address = region_base + region_size
-        if next_address <= address:
-            break
-        address = next_address
-    return tuple(bases)
+
+def _shared(call, *args):
+    try:
+        return call(*args)
+    except win32.ProcessMemoryError as error:
+        raise ExpMultiplierError(str(error)) from error
+
+
+def _retroarch_processes() -> tuple[tuple[int, str], ...]:
+    return _shared(win32.retroarch_processes)
+
+
+def _ram_block_bases(handle: int) -> tuple[int, ...]:
+    regions = _shared(lambda: win32.memory_regions(
+        handle, writable=False, min_size=PROCESS_RAM_SIZE, max_size=PROCESS_RAM_MAX_REGION))
+    return tuple(base for base, _size in regions)
 
 
 def _open_process(process_id: int) -> int:
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    open_process = kernel32.OpenProcess
-    open_process.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-    open_process.restype = wintypes.HANDLE
-    handle = open_process(0x0400 | 0x0010 | 0x0020 | 0x0008, False, process_id)
-    if not handle:
-        raise ctypes.WinError(ctypes.get_last_error())
-    return int(handle)
+    return _shared(win32.open_process, process_id)
 
 
 def _read_process(handle: int, address: int, size: int) -> bytes:
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    read_process_memory = kernel32.ReadProcessMemory
-    read_process_memory.argtypes = [
-        wintypes.HANDLE,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_size_t,
-        ctypes.POINTER(ctypes.c_size_t),
-    ]
-    read_process_memory.restype = wintypes.BOOL
-    buffer = ctypes.create_string_buffer(size)
-    bytes_read = ctypes.c_size_t()
-    if not read_process_memory(
-        handle,
-        ctypes.c_void_p(address),
-        buffer,
-        size,
-        ctypes.byref(bytes_read),
-    ):
-        raise ctypes.WinError(ctypes.get_last_error())
-    if bytes_read.value != size:
-        raise ExpMultiplierError(
-            f"Short process-memory read at 0x{address:X}"
-        )
-    return buffer.raw
+    return _shared(win32.read_process, handle, address, size)
 
 
 def _write_process(handle: int, address: int, data: bytes) -> None:
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    write_process_memory = kernel32.WriteProcessMemory
-    write_process_memory.argtypes = [
-        wintypes.HANDLE,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_size_t,
-        ctypes.POINTER(ctypes.c_size_t),
-    ]
-    write_process_memory.restype = wintypes.BOOL
-    buffer = ctypes.create_string_buffer(data)
-    bytes_written = ctypes.c_size_t()
-    if not write_process_memory(
-        handle,
-        ctypes.c_void_p(address),
-        buffer,
-        len(data),
-        ctypes.byref(bytes_written),
-    ):
-        raise ctypes.WinError(ctypes.get_last_error())
-    if bytes_written.value != len(data):
-        raise ExpMultiplierError(
-            f"Short process-memory write at 0x{address:X}"
-        )
+    _shared(win32.write_process, handle, address, data)
 
 
 def _close_handle(handle: int) -> None:
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    close_handle = kernel32.CloseHandle
-    close_handle.argtypes = [wintypes.HANDLE]
-    close_handle.restype = wintypes.BOOL
-    if not close_handle(handle):
-        raise ctypes.WinError(ctypes.get_last_error())
+    _shared(win32.close_handle, handle)

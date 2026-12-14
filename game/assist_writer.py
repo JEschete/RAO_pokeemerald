@@ -7,12 +7,12 @@ against the live UDP view of the same bytes first and read back afterwards.
 
 from __future__ import annotations
 
-import ctypes
 import sys
 import time
 from collections.abc import Callable
 from typing import cast
 
+from retroarch_overlay import process_memory as win32
 from retroarch_overlay.core.contracts import MemoryReader
 from retroarch_overlay.retroarch import RetroArchError
 
@@ -32,7 +32,6 @@ from .exp_multiplier import (
     Win32ProcessMemory,
     _close_handle,
     _core_memory_offset,
-    _MemoryBasicInformation,
     _open_process,
     _read_process,
     _retroarch_processes,
@@ -279,42 +278,6 @@ def _anchor_candidates(
     return ranked
 
 
-def _private_regions(handle: int) -> list[tuple[int, int]]:
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    virtual_query = kernel32.VirtualQueryEx
-    virtual_query.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.POINTER(_MemoryBasicInformation),
-        ctypes.c_size_t,
-    ]
-    virtual_query.restype = ctypes.c_size_t
-    regions: list[tuple[int, int]] = []
-    address = 0x10000
-    while address < 0x00007FFFFFFFFFFF:
-        information = _MemoryBasicInformation()
-        if not virtual_query(
-            handle,
-            ctypes.c_void_p(address),
-            ctypes.byref(information),
-            ctypes.sizeof(information),
-        ):
-            break
-        base = int(information.BaseAddress or 0)
-        size = int(information.RegionSize)
-        if (
-            information.State == 0x1000
-            and information.Type == 0x20000
-            and not information.Protect & (0x01 | 0x100)
-            and SPLIT_REGION_MIN <= size <= SPLIT_REGION_MAX
-        ):
-            regions.append((base, size))
-        if base + size <= address:
-            break
-        address = base + size
-    return regions
-
-
 ProcessFactory = Callable[[MemoryReader], AssistProcessMemory]
 
 
@@ -399,3 +362,10 @@ class AssistWriter:
             self.close()
             self._retry_after = self._clock() + DISCOVERY_RETRY_SECONDS
             self._blocked = AssistRefused("RetroArch's Emerald RAM mapping went stale")
+
+
+def _private_regions(handle: int) -> list[tuple[int, int]]:
+    try:
+        return win32.memory_regions(handle, writable=False, min_size=SPLIT_REGION_MIN, max_size=SPLIT_REGION_MAX)
+    except win32.ProcessMemoryError as error:
+        raise ExpMultiplierError(str(error)) from error
